@@ -3,8 +3,10 @@ const createApp = require('../../src/app');
 const { pool } = require('../../src/config/db');
 const passwords = require('../../src/services/passwordService');
 const users = require('../../src/repositories/userRepository');
+const { nameOf } = require('./names');
 const { TEMPLATE, recreate } = require('./databases');
 
+let created = 0;
 const PASSWORD = 'correct-horse-9';
 
 /** Gives the calling test file a clean, migrated database. */
@@ -15,7 +17,7 @@ function useDatabase() {
 
 async function createUser(email, roles, { status = 'ACTIVE', mustChangePassword = false } = {}) {
   const passwordHash = await passwords.hash(PASSWORD);
-  const id = await users.create(pool, { instituteId: 1, email, fullName: `Test ${email}`, passwordHash, mustChangePassword });
+  const id = await users.create(pool, { instituteId: 1, email, fullName: nameOf(created++), passwordHash, mustChangePassword });
   await users.replaceRoles(pool, id, roles, null);
   if (status !== 'ACTIVE') await users.updateStatus(pool, id, status);
   return id;

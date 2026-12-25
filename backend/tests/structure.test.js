@@ -57,16 +57,16 @@ describe('academic structure', () => {
 describe('students and faculty', () => {
   test('a student gets a profile and a login together', async () => {
     const res = await created(admin.post('/students', {
-      rollNumber: 'cs25001', fullName: 'Fake Student', email: 'cs25001@nit.example', batchId: c.batches.CSE.id, currentSemesterNo: 3, section: 'a',
+      rollNumber: 'cs25001', fullName: 'Ritika Bansal', email: 'cs25001@campusattend.example', batchId: c.batches.CSE.id, currentSemesterNo: 3, section: 'a',
     }));
     expect(res.student).toMatchObject({ rollNumber: 'CS25001', section: 'A', departmentCode: 'CSE', programmeCode: 'BT', status: 'ACTIVE' });
     expect(res.temporaryPassword).toHaveLength(14);
     const clash = await admin.post('/students', {
-      rollNumber: 'CS25001', fullName: 'Other', email: 'other@nit.example', batchId: c.batches.CSE.id, currentSemesterNo: 3 }).expect(409);
+      rollNumber: 'CS25001', fullName: 'Joel Pinto', email: 'other@campusattend.example', batchId: c.batches.CSE.id, currentSemesterNo: 3 }).expect(409);
     expect(clash.body.error.code).toBe('ROLL_NUMBER_TAKEN');
-    expect((await pool.query(`SELECT 1 FROM users WHERE email = 'other@nit.example'`)).rowCount).toBe(0);
-    const updated = await done(admin.patch(`/students/${res.student.id}`, { fullName: 'New Name', section: 'B', batchId: c.batches.ECE.id }));
-    expect(updated).toMatchObject({ fullName: 'New Name', section: 'B', departmentCode: 'ECE' });
+    expect((await pool.query(`SELECT 1 FROM users WHERE email = 'other@campusattend.example'`)).rowCount).toBe(0);
+    const updated = await done(admin.patch(`/students/${res.student.id}`, { fullName: 'Ritika Bansal Rao', section: 'B', batchId: c.batches.ECE.id }));
+    expect(updated).toMatchObject({ fullName: 'Ritika Bansal Rao', section: 'B', departmentCode: 'ECE' });
     await admin.patch(`/students/${res.student.id}`, { currentSemesterNo: 9 }).expect(400);
   });
 
@@ -81,12 +81,12 @@ describe('students and faculty', () => {
   });
 
   test('an administrator can also become faculty', async () => {
-    await createUser('dean@nit.example', ['ADMIN']);
-    const body = { facultyCode: 'F900', fullName: 'Dean', email: 'dean@nit.example', departmentId: c.departments.CSE.id, designation: 'Professor' };
+    await createUser('dean@campusattend.example', ['ADMIN']);
+    const body = { facultyCode: 'F900', fullName: 'Sudhakar Moharana', email: 'dean@campusattend.example', departmentId: c.departments.CSE.id, designation: 'Professor' };
     await admin.post('/faculty', body).expect(409);
     const res = await created(admin.post('/faculty', { ...body, linkExisting: true }));
     expect(res.temporaryPassword).toBeNull();
-    const { body: me } = await (await loggedIn('dean@nit.example', c.app)).get('/auth/me');
+    const { body: me } = await (await loggedIn('dean@campusattend.example', c.app)).get('/auth/me');
     expect(me.data.roles).toEqual(['FACULTY', 'ADMIN']);
     await admin.post('/faculty', { ...body, facultyCode: 'F901', linkExisting: true }).expect(400);
   });

@@ -8,7 +8,7 @@ development only.
 
 - A server with 2 or more CPU cores, 4 GB of memory and 40 GB of disk, with Docker Engine and the
   Compose plugin (2.24 or later). This is a starting point; see [Speed](#speed).
-- A DNS name for it, such as `attendance.example.ac.in`.
+- A DNS name for it, such as `attendance.institute.example`.
 - Ports 80 and 443 open to the people who will use it, and SSH only to administrators. Caddy gets a free
   certificate over these ports, so for that they must be reachable from the internet. For a campus-only
   server, use [your own certificate](#your-own-certificate).
@@ -27,7 +27,7 @@ Fill in `.env`. Create `DB_OWNER_PASSWORD`, `APP_DB_PASSWORD` and `JWT_SECRET` w
 
 ```sh
 docker compose up -d --build --wait
-docker compose exec app node scripts/create-admin.js --email you@example.ac.in --name "Your Name"
+docker compose exec app node scripts/create-admin.js --email you@institute.example --name "Your Name"
 ```
 
 The second command prints a temporary password once. Log in at your address, choose a new password, then

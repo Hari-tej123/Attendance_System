@@ -1,12 +1,35 @@
 # CampusAttend
 
-Attendance management for NITs, built around individual course registrations. The specification is
-in [docs/srs.md](docs/srs.md) and the decisions and checks are in [docs/PLAN.md](docs/PLAN.md). It covers
-logins, roles and the audit log; academic management, from students and courses
-to registration and timetables; attendance; dashboards; and correction requests, notifications,
-prediction, reports with CSV and Excel files, and QR check-in.
+Attendance management for National Institutes of Technology (NITs). Class lists come from each
+student's own course registrations, not from their department or section, so electives, minors and
+NPTEL courses that mix students from several departments work like any other course.
 
-To run it on a server, follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+All names and data in this repository are fictional.
+
+## Features
+
+- **Roles:** students, faculty, heads of department (HODs) and administrators. Each person sees only
+  what their role and courses allow, and every change is written to an audit log.
+- **Academic setup:** departments, programmes, batches, semesters, holidays, courses, eligibility
+  rules, registration with seat limits and approval, and timetables with conflict checks.
+- **Attendance:** mark a class of 70 with one tap per exception, on a phone if needed. Classes lock
+  after 7 days, and every correction needs a reason. Optional QR check-in.
+- **Dashboards and warnings:** percentages, trends, classes without attendance, and how many classes
+  a student must attend or can miss for a target.
+- **Correction requests** that escalate to the HOD, and notifications.
+- **Files:** student, faculty and registration import from CSV or Excel; reports as CSV or Excel.
+
+## Stack
+
+Node.js and Express, PostgreSQL 18 through `pg` (no ORM), plain HTML, CSS and JavaScript with no build
+step, JWT and bcrypt, Docker Compose. Tests use Jest, Supertest and Playwright.
+
+| Folder | Contents |
+|---|---|
+| `backend/` | API, migrations, scripts and tests |
+| `frontend/` | Pages, served by Express |
+| `deploy/` | Production Compose files and backups |
+| `docs/` | [Specification](docs/srs.md), [plan and decisions](docs/PLAN.md), [API](docs/API.md), [database](docs/SCHEMA.md), [deployment](docs/DEPLOYMENT.md) |
 
 ## Run it on your computer
 
@@ -24,25 +47,27 @@ Open <http://localhost:3080>. If that port is taken, set `APP_PORT` first.
 
 ### Demo logins
 
-Fake people, created by the seed command. It refuses to run in production. The password for
-everyone is `Campus-Demo-1`.
+These people are fictional, and so is all their data. The seed command creates them and refuses to
+run in production. The password for everyone is `Campus-Demo-1`.
 
-| Email | Role |
-|---|---|
-| `admin@nit.example` | Administrator |
-| `hod.cse@nit.example`, `hod.ece@nit.example`, `hod.me@nit.example` | HOD and faculty |
-| `faculty1@nit.example` to `faculty4@nit.example` | Faculty |
-| `newfaculty@nit.example` | Faculty who must choose a new password at first login |
-| `student1@nit.example` to `student66@nit.example` | Students, 11 per batch: CSE second year 1 to 11, CSE first year 12 to 22, then ECE and ME in the same order |
+| Role | Name | Email |
+|---|---|---|
+| Administrator | Meenakshi Raghavan | `meenakshi.raghavan@campusattend.example` |
+| HOD, Computer Science | Vasudha Kulkarni | `vasudha.kulkarni@campusattend.example` |
+| Faculty | Nandini Krishnamurthy | `nandini.krishnamurthy@campusattend.example` |
+| Student | Aarav Sharma | `aarav.sharma@campusattend.example` |
 
-The current semester is finalised, with a published timetable and weeks of attendance. The seed
-leaves the day it runs and the day before unmarked, so faculty have classes to mark. Some students,
-such as `student3`, are below 75% in a course. Registration is open for the next
-one, where Web Technologies has one seat left (try `student23`) and Robotics for All needs
-approval by `faculty4`.
+Every other login follows the same pattern; the full list is in
+[backend/scripts/demoPeople.js](backend/scripts/demoPeople.js). Running the seed again changes nothing.
 
-`student1` and `student2` have correction requests waiting for `faculty1`, and `hod.cse` has an
-escalated one from `student3`.
+Things to try:
+
+- **Marking:** the seed leaves the day it runs and the day before unmarked, so Nandini Krishnamurthy
+  has classes to mark. There are also correction requests to decide, and an escalated one for Vasudha Kulkarni.
+- **Low attendance:** `karthik.subramanian` is below 75% in a course.
+- **Registration** is open for the next semester. Web Technologies has one seat left (try
+  `pallavi.bisht`), and Robotics for All needs approval by `philip.varghese`.
+- **First login:** `lalrinpuii.ralte` must choose a new password.
 
 To start again with fresh demo data, run `docker compose down -v` (this deletes the local
 CampusAttend database), then the two commands above.
@@ -59,7 +84,7 @@ address or use it on a deployed server. Emails are sent only when `SMTP_URL` is 
 Create the first administrator; the temporary password is printed once:
 
 ```powershell
-docker compose exec app npm run create-admin -- --email you@institute.ac.in --name "Your Name"
+docker compose exec app npm run create-admin -- --email you@institute.example --name "Your Name"
 ```
 
 ## Develop
@@ -70,6 +95,7 @@ Needs Node.js 24 or later. Install packages with `npm ci` in `backend/`, copy
 
 | Command | Purpose |
 |---|---|
+| `npm run seed` | Add the fictional demo data; safe to run twice |
 | `npm run dev` | Run with automatic restart, using the Docker database |
 | `npm run migrate` | Apply new migrations |
 | `npm test` | Full test suite; first run `docker compose up -d --wait db-test` |
@@ -77,4 +103,20 @@ Needs Node.js 24 or later. Install packages with `npm ci` in `backend/`, copy
 | `npm run perf` | Time every dashboard and report on 1.3 million records, then with 150 people at once (about 75 s) |
 | `npm run lint` | Check code style |
 
-The API is described in [docs/API.md](docs/API.md) and the database in [docs/SCHEMA.md](docs/SCHEMA.md).
+Migrations are SQL files in `backend/migrations`. The Docker app applies new ones each time it starts.
+
+### Environment variables
+
+Only the first two are required. Real values go in `.env` files, which Git ignores.
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | PostgreSQL connection |
+| `JWT_SECRET` | Signs login tokens; at least 32 random characters |
+| `NODE_ENV` | `development`, `test` or `production` |
+| `PORT` | Port the app listens on |
+| `APP_URL` | Address people open; used in QR codes and emails |
+| `SMTP_URL`, `MAIL_FROM` | Email; nothing is sent without `SMTP_URL` |
+
+[backend/.env.example](backend/.env.example) lists the rest, with their defaults. For a server, see
+[deploy/.env.example](deploy/.env.example) and the [deployment guide](docs/DEPLOYMENT.md).

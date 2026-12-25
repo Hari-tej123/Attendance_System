@@ -39,9 +39,9 @@ const listRoutes = (router, prefix = '') => mockRoutes.get(router).flatMap(({ me
 beforeAll(async () => {
   app = createApp();
   routes = listRoutes([...mockRoutes.keys()].find((r) => mockRoutes.get(r).some((x) => x.at === '/health')));
-  await createUser('admin@nit.example', ['ADMIN']);
-  await createUser('student@nit.example', ['STUDENT']);
-  await createUser('faculty@nit.example', ['FACULTY']);
+  await createUser('admin@campusattend.example', ['ADMIN']);
+  await createUser('student@campusattend.example', ['STUDENT']);
+  await createUser('faculty@campusattend.example', ['FACULTY']);
 });
 
 const PUBLIC = ['get /health', 'get /auth/csrf', 'post /auth/login', 'post /auth/refresh', 'post /auth/logout'];
@@ -61,7 +61,7 @@ test('every route except the login routes refuses a visitor who is not logged in
 });
 
 test('every route that changes data refuses a request without a CSRF token', async () => {
-  const session = await loggedIn('admin@nit.example', app);
+  const session = await loggedIn('admin@campusattend.example', app);
   for (const r of routes.filter((x) => x.method !== 'get')) {
     const res = await session.agent[r.method](`/api/v1${r.path}`).send({});
     expect([key(r), res.status, res.body.error.code]).toEqual([key(r), 403, 'CSRF_INVALID']);
@@ -80,17 +80,17 @@ async function allowed(email) {
 }
 
 test('students reach only their own endpoints', async () => {
-  const other = (await allowed('student@nit.example')).filter((r) => !/ \/(students\/me|notifications)(\/|$)/.test(r));
+  const other = (await allowed('student@campusattend.example')).filter((r) => !/ \/(students\/me|notifications)(\/|$)/.test(r));
   expect(other.sort()).toEqual(['get /health', 'post /attendance/qr-claims']);
 });
 
 test('faculty change only attendance, requests and their notifications', async () => {
-  const changes = (await allowed('faculty@nit.example')).filter((r) => !r.startsWith('get '));
+  const changes = (await allowed('faculty@campusattend.example')).filter((r) => !r.startsWith('get '));
   expect(changes.filter((r) => !/ \/(attendance|attendance-requests|notifications)\//.test(r))).toEqual(['post /registrations/1/decision']);
 });
 
 test('hostile search text is treated as text', async () => {
-  const admin = await loggedIn('admin@nit.example', app);
+  const admin = await loggedIn('admin@campusattend.example', app);
   const paths = ['/users', '/departments', '/courses', '/students', '/faculty', '/course-offerings', '/registrations', '/attendance-requests', '/external-courses'];
   for (const at of paths) {
     for (const q of ["' OR 1=1 --", "'; DROP TABLE users; --", '%_\\', '<script>alert(1)</script>', '\u0000']) {
@@ -132,7 +132,7 @@ function zipOf(content) {
 test('an Excel file that unpacks to a huge size is refused quickly', async () => {
   expect(() => assertUnpacksWithin(zipOf(Buffer.alloc(1000)), 1000)).not.toThrow();
   expect(() => assertUnpacksWithin(zipOf(Buffer.alloc(1001)), 1000)).toThrow();
-  const admin = await loggedIn('admin@nit.example', app);
+  const admin = await loggedIn('admin@campusattend.example', app);
   const bomb = zipOf(Buffer.alloc(200 * 1024 * 1024));
   expect(bomb.length).toBeLessThan(2 * 1024 * 1024);
   const res = await admin.post('/students/import').attach('file', bomb, 'students.xlsx');
@@ -151,7 +151,7 @@ test('the production database role can use the data but not rewrite history or c
   try {
     const { rows: [{ id }] } = await client.query("INSERT INTO audit_logs (institute_id, action, entity_type) VALUES (1, 'TEST', 'test') RETURNING id");
     expect(id).toBeTruthy();
-    expect((await client.query("UPDATE users SET full_name = 'Renamed' WHERE email = 'student@nit.example'")).rowCount).toBe(1);
+    expect((await client.query("UPDATE users SET full_name = 'Ritika Bansal' WHERE email = 'student@campusattend.example'")).rowCount).toBe(1);
     for (const sql of ["UPDATE audit_logs SET action = 'X'", 'DELETE FROM audit_logs', 'TRUNCATE audit_logs', 'DELETE FROM attendance_request_history',
       'DELETE FROM attendance_records', 'ALTER TABLE audit_logs DISABLE TRIGGER ALL', 'DROP TABLE users', 'CREATE TABLE x (id int)', 'DELETE FROM schema_migrations']) {
       await expect(client.query(sql)).rejects.toMatchObject({ code: '42501' });

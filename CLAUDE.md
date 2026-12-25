@@ -27,7 +27,7 @@ Run from `backend/` unless noted.
 | `npm run dev` | App with reload |
 | `npm run migrate` | Apply migrations |
 | `npm run create-admin` | Create the first admin |
-| `npm run seed` | Fake demo data; refuses to run in production |
+| `npm run seed` | Fictional demo data; refuses to run in production |
 | `npm test` | Full suite; needs `docker compose up -d --wait db-test` |
 | `npm run test:e2e` | Playwright, UC-001 to UC-006 on desktop and phone sizes; uses installed Edge or Chrome (about 80 s) |
 | `npm run perf` | Times every dashboard and report on 1.3 million records, then with 150 users at once (about 75 s) |

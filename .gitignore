@@ -1,9 +1,25 @@
+# Dependencies and build output
 node_modules/
+dist/
+build/
+
+# Secrets and settings
 .env
 .env.*
 !.env.example
+*.pem
+*.key
+
+# Logs and test output
+*.log
+logs/
 coverage/
 playwright-report/
 test-results/
-*.log
-deploy/backups/
+
+# Data: database dumps, backups and uploads
+*.dump
+*.sql.gz
+*.bak
+backups/
+uploads/

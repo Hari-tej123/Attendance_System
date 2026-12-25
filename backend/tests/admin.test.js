@@ -6,11 +6,11 @@ let admin;
 let adminId;
 beforeAll(async () => {
   app = createApp();
-  adminId = await createUser('admin@nit.example', ['ADMIN']);
-  await createUser('faculty@nit.example', ['FACULTY']);
-  await createUser('student@nit.example', ['STUDENT']);
-  await createUser('hod@nit.example', ['FACULTY', 'HOD']);
-  admin = await loggedIn('admin@nit.example', app);
+  adminId = await createUser('admin@campusattend.example', ['ADMIN']);
+  await createUser('faculty@campusattend.example', ['FACULTY']);
+  await createUser('student@campusattend.example', ['STUDENT']);
+  await createUser('hod@campusattend.example', ['FACULTY', 'HOD']);
+  admin = await loggedIn('admin@campusattend.example', app);
 });
 
 describe('authorisation by role', () => {
@@ -21,7 +21,7 @@ describe('authorisation by role', () => {
   ]);
   const sessions = {};
   beforeAll(async () => {
-    for (const who of ['student', 'faculty', 'hod']) sessions[who] = await loggedIn(`${who}@nit.example`, app);
+    for (const who of ['student', 'faculty', 'hod']) sessions[who] = await loggedIn(`${who}@campusattend.example`, app);
   });
   test.each(cases)('%s cannot %s %s', async (who, method, path) => {
     const res = await sessions[who][method](path).expect(403);
@@ -71,41 +71,41 @@ describe('departments', () => {
 
 describe('user accounts', () => {
   test('a new account gets a one-time password that must be changed', async () => {
-    const res = await admin.post('/users', { email: 'Asha@nit.example', fullName: 'Asha' }).expect(201);
+    const res = await admin.post('/users', { email: 'Asha@campusattend.example', fullName: 'Asha Vaidya' }).expect(201);
     const { user, temporaryPassword } = res.body.data;
-    expect(user).toMatchObject({ email: 'asha@nit.example', roles: ['ADMIN'], mustChangePassword: true });
-    const login = await (await browser(app)).login('asha@nit.example', temporaryPassword).expect(200);
+    expect(user).toMatchObject({ email: 'asha@campusattend.example', roles: ['ADMIN'], mustChangePassword: true });
+    const login = await (await browser(app)).login('asha@campusattend.example', temporaryPassword).expect(200);
     expect(login.body.data.mustChangePassword).toBe(true);
     const logs = await pool.query('SELECT old_value, new_value FROM audit_logs');
     expect(JSON.stringify(logs.rows)).not.toContain(temporaryPassword);
-    const again = await admin.post('/users', { email: 'asha@nit.example', fullName: 'B' }).expect(409);
+    const again = await admin.post('/users', { email: 'asha@campusattend.example', fullName: 'Asha Tiwari' }).expect(409);
     expect(again.body.error.code).toBe('EMAIL_TAKEN');
     await admin.post('/users', { email: 'x', fullName: '' }).expect(400);
   });
 
   test('deactivating logs the user out at once; activating lets them back in', async () => {
-    const id = await createUser('leaver@nit.example', ['FACULTY']);
-    const leaver = await loggedIn('leaver@nit.example', app);
+    const id = await createUser('leaver@campusattend.example', ['FACULTY']);
+    const leaver = await loggedIn('leaver@campusattend.example', app);
     await leaver.get('/departments').expect(200);
     await admin.patch(`/users/${id}/status`, { status: 'INACTIVE' }).expect(200);
     await leaver.get('/departments').expect(401);
     await leaver.post('/auth/refresh').expect(401);
-    await (await browser(app)).login('leaver@nit.example').expect(403);
+    await (await browser(app)).login('leaver@campusattend.example').expect(403);
     await admin.patch(`/users/${id}/status`, { status: 'ACTIVE' }).expect(200);
-    await (await browser(app)).login('leaver@nit.example').expect(200);
+    await (await browser(app)).login('leaver@campusattend.example').expect(200);
   });
 
   test('resetting a password ends old sessions and replaces the password', async () => {
-    const id = await createUser('forgot@nit.example', ['STUDENT']);
-    const old = await loggedIn('forgot@nit.example', app);
+    const id = await createUser('forgot@campusattend.example', ['STUDENT']);
+    const old = await loggedIn('forgot@campusattend.example', app);
     const res = await admin.post(`/users/${id}/reset-password`).expect(200);
     await old.get('/auth/me').expect(401);
-    await (await browser(app)).login('forgot@nit.example').expect(401);
-    await (await browser(app)).login('forgot@nit.example', res.body.data.temporaryPassword).expect(200);
+    await (await browser(app)).login('forgot@campusattend.example').expect(401);
+    await (await browser(app)).login('forgot@campusattend.example', res.body.data.temporaryPassword).expect(200);
   });
 
   test('profile and role changes are saved and audited', async () => {
-    const id = await createUser('ravi@nit.example', ['ADMIN']);
+    const id = await createUser('ravi@campusattend.example', ['ADMIN']);
     await pool.query(`INSERT INTO departments (institute_id, code, name) VALUES (1, 'TMP', 'Temporary') ON CONFLICT DO NOTHING`);
     // Roles that need a profile are refused without one, and HOD comes only from an assignment.
     for (const roles of [['ADMIN', 'FACULTY'], ['ADMIN', 'STUDENT'], ['ADMIN', 'HOD']]) {
@@ -113,13 +113,13 @@ describe('user accounts', () => {
     }
     await pool.query(`INSERT INTO faculty (user_id, institute_id, faculty_code, department_id, designation)
                       SELECT $1, 1, 'F900', id, 'Professor' FROM departments WHERE code = 'TMP'`, [id]);
-    await admin.patch(`/users/${id}`, { fullName: 'Ravi K' }).expect(200);
+    await admin.patch(`/users/${id}`, { fullName: 'Ravi Kothari' }).expect(200);
     const res = await admin.put(`/users/${id}/roles`, { roles: ['FACULTY', 'ADMIN'] }).expect(200);
-    expect(res.body.data).toMatchObject({ fullName: 'Ravi K', roles: ['FACULTY', 'ADMIN'] });
+    expect(res.body.data).toMatchObject({ fullName: 'Ravi Kothari', roles: ['FACULTY', 'ADMIN'] });
     expect((await auditRows('USER_ROLES_CHANGED')).at(-1)).toMatchObject({
       old_value: { roles: ['ADMIN'] }, new_value: { roles: ['FACULTY', 'ADMIN'] },
     });
-    await admin.patch(`/users/${id}`, { email: 'admin@nit.example' }).expect(409);
+    await admin.patch(`/users/${id}`, { email: 'admin@campusattend.example' }).expect(409);
   });
 
   test('admins cannot lock themselves out', async () => {
@@ -129,8 +129,8 @@ describe('user accounts', () => {
   });
 
   test('two admins deactivating each other leave one active', async () => {
-    const secondId = await createUser('admin2@nit.example', ['ADMIN']);
-    const second = await loggedIn('admin2@nit.example', app);
+    const secondId = await createUser('admin2@campusattend.example', ['ADMIN']);
+    const second = await loggedIn('admin2@campusattend.example', app);
     await pool.query(`UPDATE users SET status = 'INACTIVE' WHERE email NOT LIKE 'admin%'
                       AND id IN (SELECT user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.code = 'ADMIN')`);
     const results = await Promise.all([
@@ -143,7 +143,7 @@ describe('user accounts', () => {
     expect(rows).toHaveLength(1);
     expect(results.filter((r) => r.status === 200)).toHaveLength(1);
     await pool.query(`UPDATE users SET status = 'ACTIVE' WHERE id = $1`, [adminId]);
-    admin = await loggedIn('admin@nit.example', app);
+    admin = await loggedIn('admin@campusattend.example', app);
   });
 
   test('list is paged, filtered and searched literally', async () => {
@@ -151,7 +151,7 @@ describe('user accounts', () => {
     expect(page.body.data).toHaveLength(2);
     expect(page.body.meta).toMatchObject({ page: 2, pageSize: 2 });
     expect(page.body.meta.total).toBeGreaterThan(4);
-    expect((await admin.get('/users?role=HOD&q=hod@')).body.data.map((u) => u.email)).toEqual(['hod@nit.example']);
+    expect((await admin.get('/users?role=HOD&q=hod@')).body.data.map((u) => u.email)).toEqual(['hod@campusattend.example']);
     expect((await admin.get('/users?q=%25')).body.data).toEqual([]);
     expect((await admin.get(`/users?q=${encodeURIComponent("' OR 1=1 --")}`).expect(200)).body.data).toEqual([]);
     await admin.get('/users?pageSize=1000').expect(400);
@@ -162,7 +162,7 @@ describe('roles', () => {
   test('changing a role changes access, and admins keep what they need', async () => {
     const { roles } = (await admin.get('/roles').expect(200)).body.data;
     const faculty = roles.find((r) => r.code === 'FACULTY');
-    const session = await loggedIn('faculty@nit.example', app);
+    const session = await loggedIn('faculty@campusattend.example', app);
     await admin.patch(`/roles/${faculty.id}/permissions`, { permissions: [] }).expect(200);
     await session.get('/departments').expect(403);
     await admin.patch(`/roles/${faculty.id}/permissions`, { permissions: ['departments.view'] }).expect(200);
@@ -176,7 +176,7 @@ describe('roles', () => {
 describe('audit log', () => {
   test('can be read and filtered by admins', async () => {
     const res = await admin.get('/audit-logs?action=DEPARTMENT_CREATED&pageSize=1').expect(200);
-    expect(res.body.data[0]).toMatchObject({ action: 'DEPARTMENT_CREATED', actorEmail: 'admin@nit.example', entityType: 'department' });
+    expect(res.body.data[0]).toMatchObject({ action: 'DEPARTMENT_CREATED', actorEmail: 'admin@campusattend.example', entityType: 'department' });
     expect((await admin.get('/audit-logs?to=2000-01-01')).body.data).toEqual([]);
     expect((await admin.get('/audit-logs/actions')).body.data).toContain('LOGIN');
     await admin.get('/audit-logs?from=yesterday').expect(400);

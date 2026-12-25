@@ -1,5 +1,6 @@
 const { execFileSync } = require('node:child_process');
 const path = require('node:path');
+const people = require('../scripts/demoPeople');
 const { pool, createApp, useDatabase, loggedIn } = require('./helpers/app');
 
 useDatabase();
@@ -14,18 +15,18 @@ test('the demo data loads, follows the rules and can be run twice', async () => 
   expect(seed()).toMatch(/Demo data added/);
   expect(seed()).toMatch(/already there/);
 
-  const admin = await loggedIn('admin@nit.example', createApp(), 'Campus-Demo-1');
+  const admin = await loggedIn(people.admin.email, createApp(), 'Campus-Demo-1');
   expect((await admin.get('/students?pageSize=1')).body.meta.total).toBe(66);
   const timetables = (await admin.get('/timetables')).body.data;
   expect(timetables.map((t) => t.status)).toEqual(['PUBLISHED', 'PUBLISHED', 'PUBLISHED']);
   for (const { id } of timetables) expect((await admin.get(`/timetables/${id}`)).body.data.conflicts).toEqual([]);
 
-  const student = await loggedIn('student1@nit.example', createApp(), 'Campus-Demo-1');
+  const student = await loggedIn(people.students[0].email, createApp(), 'Campus-Demo-1');
   const categories = (await student.get('/students/me/courses')).body.data.map((r) => r.category);
   expect(new Set(categories)).toEqual(new Set(['CORE', 'OPEN_ELECTIVE', 'NPTEL']));
   expect((await student.get('/students/me/available-offerings')).body.data.map((o) => o.courseCode)).toEqual(['ECE391', 'ME350']);
 
-  const hod = await loggedIn('hod.cse@nit.example', createApp(), 'Campus-Demo-1');
+  const hod = await loggedIn(people.faculty[0].email, createApp(), 'Campus-Demo-1');
   expect((await hod.get('/auth/me')).body.data.roles).toEqual(['FACULTY', 'HOD']);
   expect((await pool.query('SELECT 1 FROM hod_assignments')).rowCount).toBe(3);
 
@@ -35,8 +36,8 @@ test('the demo data loads, follows the rules and can be run twice', async () => 
   expect(await total('status=CANCELLED')).toBeGreaterThan(5);
   expect(await total('status=OPEN')).toBe(0);
   const standings = new Set();
-  for (let i = 1; i <= 11; i += 1) {
-    const session = await loggedIn(`student${i}@nit.example`, createApp(), 'Campus-Demo-1');
+  for (const { email } of people.students.slice(0, 11)) {
+    const session = await loggedIn(email, createApp(), 'Campus-Demo-1');
     for (const course of (await session.get('/students/me/attendance')).body.data) standings.add(course.standing);
   }
   for (const standing of ['GOOD', 'WARNING', 'BELOW']) expect(standings).toContain(standing);

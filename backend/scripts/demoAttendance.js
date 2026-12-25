@@ -7,7 +7,7 @@ const audit = require('../src/services/auditService');
 const timetableService = require('../src/services/timetableService');
 const { today, addDays } = require('../src/utils/dates');
 
-// Weeks of fake attendance for the demo's published timetable, through the same service faculty
+// Weeks of fictional attendance for the demo's published timetable, through the same service faculty
 // use. The last two days are left for whoever tries the app. Running it again adds only what is
 // missing, so a stopped run can be finished.
 

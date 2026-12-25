@@ -1,3 +1,4 @@
+const { students } = require('./demoPeople');
 const { withTransaction } = require('../src/config/db');
 const { ROLES } = require('../src/models/constants');
 const audit = require('../src/services/auditService');
@@ -12,7 +13,7 @@ const timetableService = require('../src/services/timetableService');
 const passwords = require('../src/services/passwordService');
 const { today, addDays } = require('../src/utils/dates');
 
-// Fake academic data, made through the same services as real data so that every rule applies.
+// Fictional academic data, made through the same services as real data so that every rule applies.
 // Dates are relative to the day it runs: one semester is under way and the next one is open for
 // registration.
 
@@ -35,12 +36,12 @@ async function addStudents(ctx, batches, passwordHash) {
     for (const batch of batches) {
       byBatch[batch.key] = [];
       for (let i = 1; i <= PER_BATCH; i += 1) {
-        n += 1;
         byBatch[batch.key].push(await studentService.createIn(client, ctx, {
           rollNumber: `${batch.code}${String(batch.admissionYear).slice(2)}${String(i).padStart(3, '0')}`,
-          fullName: `Demo Student ${String(n).padStart(2, '0')}`, email: `student${n}@nit.example`,
+          fullName: students[n].fullName, email: students[n].email,
           batchId: batch.id, currentSemesterNo: batch.semesterNo, section: 'A',
         }, { passwordHash, mustChangePassword: false }));
+        n += 1;
       }
     }
   });

@@ -14,7 +14,7 @@ const count = async (table) => (await pool.query(`SELECT count(*) AS n FROM ${ta
 const HEADER = 'roll_number,full_name,email,department_code,programme_code,admission_year,semester_no,section';
 
 test('students: a dry run saves nothing, an import creates working logins', async () => {
-  const csv = `\uFEFF${HEADER}\r\ncs1,"Rao, Fake",cs1@nit.example,CSE,BT,2025,3,A\r\n\r\ncs2,Fake Two,CS2@nit.example,cse,bt,2025,3,\r\n`;
+  const csv = `\uFEFF${HEADER}\r\ncs1,"Rao, Venkatesh",cs1@campusattend.example,CSE,BT,2025,3,A\r\n\r\ncs2,Farida Contractor,CS2@campusattend.example,cse,bt,2025,3,\r\n`;
   const before = await count('students');
   expect(await done(upload('/students/import?dryRun=true', csv))).toMatchObject({ totalRows: 2, errors: [], credentials: [] });
   expect(await count('students')).toBe(before);
@@ -23,18 +23,18 @@ test('students: a dry run saves nothing, an import creates working logins', asyn
   expect(await count('students')).toBe(before + 2);
   const [{ email, temporaryPassword }] = result.credentials;
   const login = await (await browser(c.app)).login(email, temporaryPassword).expect(200);
-  expect(login.body.data).toMatchObject({ fullName: 'Rao, Fake', roles: ['STUDENT'], mustChangePassword: true });
+  expect(login.body.data).toMatchObject({ fullName: 'Rao, Venkatesh', roles: ['STUDENT'], mustChangePassword: true });
 });
 
 test('every bad row is reported with its line number, and nothing is saved', async () => {
   const before = await count('students');
   const csv = [HEADER,
-    'ok1,Fine,ok1@nit.example,CSE,BT,2025,3,A',
-    'cs1,Taken,new@nit.example,CSE,BT,2025,3,A',
+    'ok1,Ritika Bansal,ok1@campusattend.example,CSE,BT,2025,3,A',
+    'cs1,Joel Pinto,new@campusattend.example,CSE,BT,2025,3,A',
     'x3,,not-an-email,CSE,BT,2025,3,A',
-    'x4,No Batch,x4@nit.example,CSE,BT,1999,3,A',
-    'ok1,Repeated,x5@nit.example,CSE,BT,2025,3,A',
-    'x6,Semester,x6@nit.example,CSE,BT,2025,9,A'].join('\n');
+    'x4,Surbhi Rastogi,x4@campusattend.example,CSE,BT,1999,3,A',
+    'ok1,Irfana Lone,x5@campusattend.example,CSE,BT,2025,3,A',
+    'x6,Hitesh Barot,x6@campusattend.example,CSE,BT,2025,9,A'].join('\n');
   for (const query of ['?dryRun=true', '']) {
     const res = await upload(`/students/import${query}`, csv);
     const errors = query ? res.body.data.errors : res.body.error.details;
@@ -49,9 +49,9 @@ test('every bad row is reported with its line number, and nothing is saved', asy
 test('faculty can come from Excel', async () => {
   const book = new ExcelJS.Workbook();
   book.addWorksheet('Faculty').addRows([['Faculty Code', 'Full Name', 'Email', 'Department Code', 'Designation'],
-    ['F1', 'Fake Prof', { text: 'f1@nit.example', hyperlink: 'mailto:f1@nit.example' }, 'ECE', 'Professor']]);
+    ['F1', 'Sudhakar Moharana', { text: 'f1@campusattend.example', hyperlink: 'mailto:f1@campusattend.example' }, 'ECE', 'Professor']]);
   const result = await done(upload('/faculty/import', Buffer.from(await book.xlsx.writeBuffer()), 'faculty.xlsx'));
-  expect(result.credentials).toMatchObject([{ id: 'F1', email: 'f1@nit.example' }]);
+  expect(result.credentials).toMatchObject([{ id: 'F1', email: 'f1@campusattend.example' }]);
 });
 
 test('unreadable files are refused with a reason', async () => {
@@ -100,7 +100,7 @@ describe('registrations', () => {
 });
 
 test('external courses stay apart from registrations', async () => {
-  const course = await created(admin.post('/external-courses', { provider: 'NPTEL', code: 'noc26-cs01', title: 'Fake course', durationWeeks: 12 }));
+  const course = await created(admin.post('/external-courses', { provider: 'NPTEL', code: 'noc26-cs01', title: 'Cloud Computing', durationWeeks: 12 }));
   const student = await c.student();
   const enrol = () => admin.post('/external-enrolments', { externalCourseId: course.id, rollNumber: student.rollNumber, semesterId: c.semester.id });
   const enrolment = await created(enrol());

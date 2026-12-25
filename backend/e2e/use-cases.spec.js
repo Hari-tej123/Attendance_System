@@ -1,8 +1,12 @@
 const { test, expect } = require('@playwright/test');
+const people = require('../scripts/demoPeople');
 
 // UC-001 to UC-006 of the specification, in order: later ones use what earlier ones did.
 test.describe.configure({ mode: 'serial' });
 
+const [aarav, , karthik] = people.students;
+const [hod, , , teacher] = people.faculty;
+const newcomer = people.faculty.at(-1);
 const PASSWORD = 'Campus-Demo-1';
 
 test.beforeEach(({ page }) => {
@@ -16,9 +20,9 @@ test.afterEach(async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
-async function login(page, name, password = PASSWORD) {
+async function login(page, { email }, password = PASSWORD) {
   await page.goto('/');
-  await page.getByLabel('Institute email').fill(`${name}@nit.example`);
+  await page.getByLabel('Institute email').fill(email);
   await page.getByLabel('Password').fill(password);
   await page.getByRole('button', { name: 'Log in' }).click();
 }
@@ -26,13 +30,13 @@ const open = (page, title) => page.getByRole('navigation', { name: 'Main' }).get
 const heading = (page, name) => expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 
 test('UC-001: a student logs in and logs out', async ({ page }) => {
-  await login(page, 'student1', 'wrong-password');
+  await login(page, aarav, 'wrong-password');
   await expect(page.getByRole('alert')).toHaveText('Incorrect email or password.');
-  await login(page, 'student1');
-  await heading(page, 'Hello, Demo Student 01');
+  await login(page, aarav);
+  await heading(page, 'Hello, Aarav Sharma');
   await expect(page.getByRole('link', { name: 'Users', exact: true })).toHaveCount(0);
   await page.reload();
-  await heading(page, 'Hello, Demo Student 01');
+  await heading(page, 'Hello, Aarav Sharma');
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page.getByText('You have logged out.')).toBeVisible();
   await page.goto('/#/my-courses');
@@ -40,7 +44,7 @@ test('UC-001: a student logs in and logs out', async ({ page }) => {
 });
 
 test('UC-002: a student sees attendance course by course', async ({ page }) => {
-  await login(page, 'student3');
+  await login(page, karthik);
   await expect(page.getByText(/Your attendance is too low in/)).toBeVisible();
   await open(page, 'My courses');
   await page.getByRole('link', { name: 'CSE202 (A)' }).click();
@@ -52,7 +56,7 @@ test('UC-002: a student sees attendance course by course', async ({ page }) => {
 });
 
 test('UC-003: faculty record a class, mark it and submit it', async ({ page }) => {
-  await login(page, 'faculty1');
+  await login(page, teacher);
   await heading(page, 'Take attendance');
   await page.getByRole('button', { name: 'Record a class' }).click();
   const dialog = page.getByRole('dialog');
@@ -70,18 +74,18 @@ test('UC-003: faculty record a class, mark it and submit it', async ({ page }) =
   await expect(page.getByText('0 present')).toBeVisible();
   await page.getByRole('button', { name: 'All present' }).click();
   await expect(page.getByText('11 present')).toBeVisible();
-  const student = page.getByRole('button', { name: /^CSE25001 Demo Student 01/ });
+  const student = page.getByRole('button', { name: /^CSE25001 Aarav Sharma/ });
   await student.click();
   await expect(page.getByText('10 present')).toBeVisible();
   await expect(page.getByText('1 absent')).toBeVisible();
   await page.reload();
   await expect(page.getByText('10 present')).toBeVisible(); // marks survive a reload
   await page.getByRole('button', { name: 'Submit' }).click();
-  await expect(page.getByText(/10 of 11 attended\. Submitted by Demo Faculty One/)).toBeVisible();
+  await expect(page.getByText(/10 of 11 attended\. Submitted by Nandini Krishnamurthy/)).toBeVisible();
 });
 
 test('UC-004: a student registers for an open elective of another department', async ({ page }) => {
-  await login(page, 'student1');
+  await login(page, aarav);
   await open(page, 'Register');
   await page.getByRole('button', { name: 'Register for ECE391' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Register' }).click();
@@ -92,7 +96,7 @@ test('UC-004: a student registers for an open elective of another department', a
 });
 
 test('UC-005: a student asks for a correction and faculty approve it', async ({ page, browser, baseURL }, { project }) => {
-  await login(page, 'student1');
+  await login(page, aarav);
   await open(page, 'My attendance');
   await page.getByRole('button', { name: /^Ask for a correction of CSE202.*06:00$/ }).click();
   await page.getByRole('dialog').getByLabel('Reason').fill('I came in late, just after the roll call.');
@@ -101,7 +105,7 @@ test('UC-005: a student asks for a correction and faculty approve it', async ({ 
 
   const context = await browser.newContext({ ...project.use, baseURL });
   const faculty = await context.newPage();
-  await login(faculty, 'faculty1');
+  await login(faculty, teacher);
   await faculty.getByRole('link', { name: /Notifications/ }).click();
   await faculty.getByRole('link', { name: /correction/i }).first().click();
   await expect(faculty.getByText('I came in late, just after the roll call.')).toBeVisible();
@@ -117,12 +121,12 @@ test('UC-005: a student asks for a correction and faculty approve it', async ({ 
 });
 
 test('UC-006: an HOD sees the department and downloads a report', async ({ page }) => {
-  await login(page, 'hod.cse');
+  await login(page, hod);
   await heading(page, 'Department');
   await expect(page.getByText('Students below required')).toBeVisible();
   await open(page, 'Reports');
   await page.getByRole('link', { name: 'Below required' }).click();
-  await expect(page.getByRole('cell', { name: 'Demo Student 03' }).first()).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Karthik Subramanian' }).first()).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Download Excel' }).click();
   expect((await download).suggestedFilename()).toMatch(/\.xlsx$/);
@@ -131,7 +135,7 @@ test('UC-006: an HOD sees the department and downloads a report', async ({ page 
 });
 
 test('an administrator adds a department and the audit log shows it', async ({ page }) => {
-  await login(page, 'admin');
+  await login(page, people.admin);
   await open(page, 'Setup');
   await page.getByRole('button', { name: 'Add department' }).click();
   const dialog = page.getByRole('dialog');
@@ -144,7 +148,7 @@ test('an administrator adds a department and the audit log shows it', async ({ p
 });
 
 test('a temporary password must be changed before anything else', async ({ page }) => {
-  await login(page, 'newfaculty');
+  await login(page, newcomer);
   await heading(page, 'Choose a new password');
   await page.goto('/#/classes');
   await heading(page, 'Choose a new password');

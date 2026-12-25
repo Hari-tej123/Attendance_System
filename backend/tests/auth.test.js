@@ -4,11 +4,11 @@ const { PASSWORD, pool, createApp, useDatabase, createUser, browser, loggedIn, c
 
 useDatabase();
 beforeAll(async () => {
-  await createUser('student@nit.example', ['STUDENT']);
-  await createUser('faculty@nit.example', ['FACULTY']);
-  await createUser('hod@nit.example', ['FACULTY', 'HOD']);
-  await createUser('admin@nit.example', ['ADMIN']);
-  await createUser('inactive@nit.example', ['STUDENT'], { status: 'INACTIVE' });
+  await createUser('student@campusattend.example', ['STUDENT']);
+  await createUser('faculty@campusattend.example', ['FACULTY']);
+  await createUser('hod@campusattend.example', ['FACULTY', 'HOD']);
+  await createUser('admin@campusattend.example', ['ADMIN']);
+  await createUser('inactive@campusattend.example', ['STUDENT'], { status: 'INACTIVE' });
 });
 
 const withCookies = (app, cookies, csrf) => (method, path) => {
@@ -21,43 +21,43 @@ describe('login', () => {
     ['student', ['STUDENT']], ['faculty', ['FACULTY']], ['hod', ['FACULTY', 'HOD']], ['admin', ['ADMIN']],
   ])('%s logs in and is identified by role', async (name, roles) => {
     const session = await browser();
-    const res = await session.login(`${name}@nit.example`).expect(200);
-    expect(res.body).toMatchObject({ success: true, error: null, data: { email: `${name}@nit.example`, roles } });
+    const res = await session.login(`${name}@campusattend.example`).expect(200);
+    expect(res.body).toMatchObject({ success: true, error: null, data: { email: `${name}@campusattend.example`, roles } });
     expect(JSON.stringify(res.body)).not.toMatch(/password_?hash|token/i);
     const me = await session.get('/auth/me').expect(200);
     expect(me.body.data.roles).toEqual(roles);
   });
 
   test('email is not case sensitive', async () => {
-    await (await browser()).login('  Student@NIT.example ').expect(200);
+    await (await browser()).login('  Student@CampusAttend.Example ').expect(200);
   });
 
   test('cookies are httpOnly and SameSite', async () => {
-    const res = await (await browser()).login('student@nit.example');
+    const res = await (await browser()).login('student@campusattend.example');
     const cookies = res.headers['set-cookie'].filter((c) => /^ca_(access|refresh)=/.test(c));
     expect(cookies).toHaveLength(2);
     for (const cookie of cookies) expect(cookie).toMatch(/HttpOnly.*SameSite=Strict/i);
   });
 
   test('a wrong password and an unknown email give the same answer', async () => {
-    const wrong = await (await browser()).login('student@nit.example', 'nope').expect(401);
-    const unknown = await (await browser()).login('nobody@nit.example', 'nope').expect(401);
+    const wrong = await (await browser()).login('student@campusattend.example', 'nope').expect(401);
+    const unknown = await (await browser()).login('nobody@campusattend.example', 'nope').expect(401);
     expect(wrong.body).toEqual(unknown.body);
     expect(wrong.body.error.code).toBe('INVALID_CREDENTIALS');
     expect((await auditRows('LOGIN_FAILED')).length).toBeGreaterThan(0);
   });
 
   test('an inactive account cannot log in', async () => {
-    const res = await (await browser()).login('inactive@nit.example').expect(403);
+    const res = await (await browser()).login('inactive@campusattend.example').expect(403);
     expect(res.body.error.code).toBe('ACCOUNT_INACTIVE');
     expect(cookieValue(res, 'ca_access')).toBeUndefined();
     // Without the right password, nothing reveals that the account exists.
-    const guess = await (await browser()).login('inactive@nit.example', 'nope').expect(401);
+    const guess = await (await browser()).login('inactive@campusattend.example', 'nope').expect(401);
     expect(guess.body.error.code).toBe('INVALID_CREDENTIALS');
   });
 
   test('passwords and refresh tokens are stored only as hashes', async () => {
-    const res = await (await browser()).login('student@nit.example');
+    const res = await (await browser()).login('student@campusattend.example');
     const { rows } = await pool.query('SELECT password_hash FROM users');
     for (const row of rows) expect(row.password_hash).toMatch(/^\$2[aby]\$/);
     const stored = await pool.query('SELECT token_hash FROM refresh_tokens');
@@ -67,10 +67,10 @@ describe('login', () => {
   test('repeated failures are limited per account, not for everyone', async () => {
     const app = createApp();
     const session = await browser(app);
-    for (let i = 0; i < 5; i += 1) await session.login('student@nit.example', 'nope').expect(401);
-    const blocked = await session.login('student@nit.example').expect(429);
+    for (let i = 0; i < 5; i += 1) await session.login('student@campusattend.example', 'nope').expect(401);
+    const blocked = await session.login('student@campusattend.example').expect(429);
     expect(blocked.body.error.code).toBe('TOO_MANY_ATTEMPTS');
-    await (await browser(app)).login('faculty@nit.example').expect(200);
+    await (await browser(app)).login('faculty@campusattend.example').expect(200);
   });
 });
 
@@ -82,7 +82,7 @@ describe('protected APIs', () => {
 
   test('forged, unsigned and expired access tokens are refused', async () => {
     const session = await browser();
-    const token = cookieValue(await session.login('admin@nit.example'), 'ca_access');
+    const token = cookieValue(await session.login('admin@campusattend.example'), 'ca_access');
     const { sub, sid } = jwt.decode(token);
     const options = { subject: sub, issuer: 'campusattend' };
     const bad = [
@@ -100,7 +100,7 @@ describe('protected APIs', () => {
 describe('CSRF', () => {
   test('a change needs the matching token', async () => {
     const app = createApp();
-    const body = { email: 'student@nit.example', password: PASSWORD };
+    const body = { email: 'student@campusattend.example', password: PASSWORD };
     const missing = await request(app).post('/api/v1/auth/login').send(body).expect(403);
     expect(missing.body.error.code).toBe('CSRF_INVALID');
     await request(app).post('/api/v1/auth/login').set('Cookie', 'ca_csrf=a.b').set('X-CSRF-Token', 'a.b').send(body).expect(403);
@@ -117,7 +117,7 @@ describe('refresh and logout', () => {
     const session = await browser(app);
     const csrfRes = await session.agent.get('/api/v1/auth/csrf');
     const csrf = csrfRes.body.data.csrfToken;
-    const login = await session.login('student@nit.example').expect(200);
+    const login = await session.login('student@campusattend.example').expect(200);
     const refreshWith = (token) => withCookies(app, `ca_csrf=${csrf}; ca_refresh=${token}`, csrf)('post', '/auth/refresh');
     return { app, session, refreshWith, access: cookieValue(login, 'ca_access'), token: cookieValue(login, 'ca_refresh') };
   }
@@ -164,11 +164,11 @@ describe('refresh and logout', () => {
 
 describe('forced password change', () => {
   test('nothing else works until the password is changed', async () => {
-    await createUser('new@nit.example', ['ADMIN'], { mustChangePassword: true });
+    await createUser('new@campusattend.example', ['ADMIN'], { mustChangePassword: true });
     const session = await browser();
     const other = await browser();
-    expect((await session.login('new@nit.example').expect(200)).body.data.mustChangePassword).toBe(true);
-    await other.login('new@nit.example').expect(200);
+    expect((await session.login('new@campusattend.example').expect(200)).body.data.mustChangePassword).toBe(true);
+    await other.login('new@campusattend.example').expect(200);
     expect((await session.get('/users').expect(403)).body.error.code).toBe('PASSWORD_CHANGE_REQUIRED');
 
     const change = (currentPassword, newPassword) => session.post('/auth/change-password', { currentPassword, newPassword });
@@ -180,14 +180,14 @@ describe('forced password change', () => {
 
     await session.get('/users').expect(200);
     await other.get('/auth/me').expect(401); // other devices are logged out
-    await (await browser()).login('new@nit.example').expect(401);
-    await (await browser()).login('new@nit.example', 'a-brand-new-one').expect(200);
+    await (await browser()).login('new@campusattend.example').expect(401);
+    await (await browser()).login('new@campusattend.example', 'a-brand-new-one').expect(200);
   });
 });
 
 test('role changes apply to the next request', async () => {
-  const id = await createUser('mover@nit.example', ['STUDENT']);
-  const session = await loggedIn('mover@nit.example');
+  const id = await createUser('mover@campusattend.example', ['STUDENT']);
+  const session = await loggedIn('mover@campusattend.example');
   await session.get('/departments').expect(403);
   await pool.query(`INSERT INTO user_roles (user_id, role_id) SELECT $1, id FROM roles WHERE code = 'FACULTY'`, [id]);
   await session.get('/departments').expect(200);

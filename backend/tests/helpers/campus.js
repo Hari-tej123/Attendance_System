@@ -1,4 +1,5 @@
 const { pool, createApp, createUser, loggedIn } = require('./app');
+const { nameOf } = require('./names');
 const { today, addDays } = require('../../src/utils/dates');
 
 const START = addDays(today(), -28);
@@ -18,8 +19,8 @@ const done = must(200);
  */
 async function buildCampus() {
   const app = createApp();
-  await createUser('admin@nit.example', ['ADMIN']);
-  const admin = await loggedIn('admin@nit.example', app);
+  await createUser('admin@campusattend.example', ['ADMIN']);
+  const admin = await loggedIn('admin@campusattend.example', app);
   const c = { app, admin, START, END, departments: {}, batches: {}, programmes: {} };
   for (const code of ['CSE', 'ECE']) {
     c.departments[code] = await created(admin.post('/departments', { code, name: `${code} department` }));
@@ -37,7 +38,7 @@ async function buildCampus() {
   c.student = async (department = 'CSE', extra = {}) => {
     n += 1;
     const { student } = await created(admin.post('/students', {
-      rollNumber: `${department}${100 + n}`, fullName: `Student ${n}`, email: `s${n}@nit.example`,
+      rollNumber: `${department}${100 + n}`, fullName: nameOf(n), email: `s${n}@campusattend.example`,
       batchId: c.batches[department].id, currentSemesterNo: 3, section: 'A', ...extra,
     }));
     return student;
@@ -45,13 +46,13 @@ async function buildCampus() {
   c.faculty = async (department = 'CSE') => {
     n += 1;
     return (await created(admin.post('/faculty', {
-      facultyCode: `F${100 + n}`, fullName: `Teacher ${n}`, email: `f${n}@nit.example`, departmentId: c.departments[department].id, designation: 'Professor',
+      facultyCode: `F${100 + n}`, fullName: nameOf(n), email: `f${n}@campusattend.example`, departmentId: c.departments[department].id, designation: 'Professor',
     }))).faculty;
   };
   /** Logs in as a person created above. */
   c.as = async ({ userId, email }) => {
     await pool.query(
-      `UPDATE users SET must_change_password = false, password_hash = (SELECT password_hash FROM users WHERE email = 'admin@nit.example') WHERE id = $1`, [userId]);
+      `UPDATE users SET must_change_password = false, password_hash = (SELECT password_hash FROM users WHERE email = 'admin@campusattend.example') WHERE id = $1`, [userId]);
     return loggedIn(email, app);
   };
   c.offering = async ({ category = 'CORE', department = 'CSE', rules, ...extra } = {}) => {

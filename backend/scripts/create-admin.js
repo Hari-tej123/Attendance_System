@@ -7,7 +7,7 @@ async function main() {
   const { values } = parseArgs({ options: { email: { type: 'string' }, name: { type: 'string' } } });
   const input = z.object({ email, name: text(200) }).safeParse(values);
   if (!input.success) {
-    console.error('Usage: npm run create-admin -- --email admin@institute.ac.in --name "Full Name"');
+    console.error('Usage: npm run create-admin -- --email admin@institute.example --name "Full Name"');
     process.exitCode = 1;
     return;
   }

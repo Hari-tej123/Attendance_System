@@ -54,12 +54,12 @@ describe('schema', () => {
 
 describe('command line', () => {
   test('create-admin makes an account that must change its password', async () => {
-    const { stdout } = await run('create-admin.js', ['--email', 'Boss@nit.example', '--name', 'Boss']);
+    const { stdout } = await run('create-admin.js', ['--email', 'Boss@campusattend.example', '--name', 'Sudhakar Moharana']);
     const password = stdout.trim().split(': ').at(-1);
-    const res = await (await browser()).login('boss@nit.example', password).expect(200);
+    const res = await (await browser()).login('boss@campusattend.example', password).expect(200);
     expect(res.body.data).toMatchObject({ roles: ['ADMIN'], mustChangePassword: true });
     expect((await auditRows('USER_CREATED')).at(-1).actor_id).toBeNull();
-    await expect(run('create-admin.js', ['--email', 'boss@nit.example', '--name', 'Boss'])).rejects.toMatchObject({ code: 1 });
+    await expect(run('create-admin.js', ['--email', 'boss@campusattend.example', '--name', 'Sudhakar Moharana'])).rejects.toMatchObject({ code: 1 });
     await expect(run('create-admin.js')).rejects.toMatchObject({ code: 1 });
   });
 

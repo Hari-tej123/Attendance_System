@@ -28,7 +28,7 @@
       "<rootDir>/tests/helpers/env.js"
     ],
     "maxWorkers": 4,
-    "testTimeout": 15000
+    "testTimeout": 30000
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

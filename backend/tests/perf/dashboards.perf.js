@@ -1,5 +1,6 @@
 const http = require('node:http');
 const { pool, useDatabase, createApp, createUser, loggedIn } = require('../helpers/app');
+const { nameOf } = require('../helpers/names');
 const { today, addDays } = require('../../src/utils/dates');
 
 // Not part of `npm test`: run with `npm run perf`. Builds an institute-sized semester (5,000
@@ -16,7 +17,7 @@ let teacher;
 let student;
 
 beforeAll(async () => {
-  const adminId = await createUser('admin@nit.example', ['ADMIN']);
+  const adminId = await createUser('admin@campusattend.example', ['ADMIN']);
   // One connection without foreign key checks: these rows are built from the referenced tables.
   const client = await pool.connect();
   await client.query('SET session_replication_role = replica');
@@ -26,14 +27,14 @@ beforeAll(async () => {
   await run(`INSERT INTO programmes (department_id, code, name, duration_semesters) SELECT id, 'BT', 'B.Tech', 8 FROM departments`);
   await run(`INSERT INTO batches (programme_id, admission_year, name) SELECT id, 2025, 'Batch ' || id FROM programmes`);
   await run(`INSERT INTO users (institute_id, email, full_name, password_hash, must_change_password)
-    SELECT 1, kind || i || '@nit.example', kind || ' ' || i, (SELECT password_hash FROM users WHERE id = $1), false
-    FROM (SELECT 'student' AS kind, i FROM generate_series(1, 5000) i UNION ALL SELECT 'faculty', i FROM generate_series(1, 200) i) x`, [adminId]);
+    SELECT 1, kind || i || '@campusattend.example', ($2::text[])[i], (SELECT password_hash FROM users WHERE id = $1), false
+    FROM (SELECT 'student' AS kind, i FROM generate_series(1, 5000) i UNION ALL SELECT 'faculty', i FROM generate_series(1, 200) i) x`, [adminId, Array.from({ length: 5000 }, (_, i) => nameOf(i))]);
   await run(`INSERT INTO user_roles (user_id, role_id) SELECT u.id, r.id FROM users u JOIN roles r ON (r.code = 'STUDENT' AND u.email LIKE 'student%')
-    OR (r.code = 'FACULTY' AND u.email LIKE 'faculty%') OR (r.code = 'HOD' AND u.email = 'faculty1@nit.example')`);
+    OR (r.code = 'FACULTY' AND u.email LIKE 'faculty%') OR (r.code = 'HOD' AND u.email = 'faculty1@campusattend.example')`);
   await run(`INSERT INTO students (institute_id, user_id, roll_number, batch_id, current_semester_no, section)
-    SELECT 1, u.id, 'R' || lpad(substr(u.full_name, 9), 5, '0'), (SELECT min(id) FROM batches) + substr(u.full_name, 9)::int % 10, 3, 'A' FROM users u WHERE email LIKE 'student%'`);
+    SELECT 1, u.id, 'R' || lpad(substr(u.email, 8, strpos(u.email, '@') - 8), 5, '0'), (SELECT min(id) FROM batches) + substr(u.email, 8, strpos(u.email, '@') - 8)::int % 10, 3, 'A' FROM users u WHERE email LIKE 'student%'`);
   await run(`INSERT INTO faculty (institute_id, user_id, faculty_code, department_id, designation)
-    SELECT 1, u.id, 'F' || substr(u.full_name, 9), (SELECT min(id) FROM departments) + substr(u.full_name, 9)::int % 10, 'Professor' FROM users u WHERE email LIKE 'faculty%'`);
+    SELECT 1, u.id, 'F' || substr(u.email, 8, strpos(u.email, '@') - 8), (SELECT min(id) FROM departments) + substr(u.email, 8, strpos(u.email, '@') - 8)::int % 10, 'Professor' FROM users u WHERE email LIKE 'faculty%'`);
   await run(`INSERT INTO hod_assignments (department_id, faculty_id, start_date, assigned_by) SELECT department_id, id, $1, $2 FROM faculty WHERE faculty_code = 'F1'`, [START, adminId]);
   const { rows: [year] } = await run(`INSERT INTO academic_years (institute_id, name, start_date, end_date) VALUES (1, '2026-2027', $1, $2) RETURNING id`, [START, addDays(START, 360)]);
   await run(`INSERT INTO semesters (academic_year_id, term, start_date, end_date, status, working_weekdays) VALUES ($1, 'ODD', $2, $3, 'ACTIVE', '{1,2,3,4,5}')`, [year.id, START, addDays(START, 126)]);
@@ -65,7 +66,7 @@ beforeAll(async () => {
   client.release();
   console.log(`${n} attendance records`);
   const app = createApp();
-  [admin, hod, teacher, student] = await Promise.all(['admin', 'faculty1', 'faculty2', 'student1'].map((name) => loggedIn(`${name}@nit.example`, app)));
+  [admin, hod, teacher, student] = await Promise.all(['admin', 'faculty1', 'faculty2', 'student1'].map((name) => loggedIn(`${name}@campusattend.example`, app)));
 }, 300000);
 
 test('every dashboard request answers within the limit', async () => {
@@ -104,7 +105,7 @@ test('every dashboard request answers within the limit', async () => {
 test('pages and submissions stay within the limits with 150 people at once', async () => {
   const server = http.createServer(createApp()).listen(0, '127.0.0.1');
   await new Promise((resolve) => { server.once('listening', resolve); });
-  const range = (from, n, name) => Array.from({ length: n }, (_, i) => `${name}${from + i}@nit.example`);
+  const range = (from, n, name) => Array.from({ length: n }, (_, i) => `${name}${from + i}@campusattend.example`);
   const login = async (emails) => {
     const sessions = [];
     for (let i = 0; i < emails.length; i += 25) sessions.push(...await Promise.all(emails.slice(i, i + 25).map((e) => loggedIn(e, server))));
@@ -112,7 +113,7 @@ test('pages and submissions stay within the limits with 150 people at once', asy
   };
   const students = await login(range(100, 100, 'student'));
   const teachers = await login(range(100, 48, 'faculty'));
-  const [head, office] = await login(['faculty1@nit.example', 'admin@nit.example']);
+  const [head, office] = await login(['faculty1@campusattend.example', 'admin@campusattend.example']);
 
   const classes = await Promise.all(teachers.map(async (t) => {
     const { offeringId } = (await t.get('/faculty/me/dashboard').expect(200)).body.data.courses[0];
