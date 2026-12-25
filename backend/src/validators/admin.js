@@ -10,7 +10,7 @@ module.exports = {
   updateDepartment: patchOf({ ...department, isActive: z.boolean() }),
   listDepartments: z.strictObject({ ...paging, active: flag.optional() }),
 
-  createUser: z.strictObject({ email, fullName: text(200), roles }),
+  createUser: z.strictObject({ email, fullName: text(200) }),
   updateUser: patchOf({ email, fullName: text(200) }),
   setStatus: z.strictObject({ status: z.enum(USER_STATUS) }),
   setRoles: z.strictObject({ roles }),

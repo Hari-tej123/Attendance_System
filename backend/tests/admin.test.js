@@ -71,16 +71,16 @@ describe('departments', () => {
 
 describe('user accounts', () => {
   test('a new account gets a one-time password that must be changed', async () => {
-    const res = await admin.post('/users', { email: 'Asha@nit.example', fullName: 'Asha', roles: ['FACULTY', 'HOD'] }).expect(201);
+    const res = await admin.post('/users', { email: 'Asha@nit.example', fullName: 'Asha' }).expect(201);
     const { user, temporaryPassword } = res.body.data;
-    expect(user).toMatchObject({ email: 'asha@nit.example', roles: ['FACULTY', 'HOD'], mustChangePassword: true });
+    expect(user).toMatchObject({ email: 'asha@nit.example', roles: ['ADMIN'], mustChangePassword: true });
     const login = await (await browser(app)).login('asha@nit.example', temporaryPassword).expect(200);
     expect(login.body.data.mustChangePassword).toBe(true);
     const logs = await pool.query('SELECT old_value, new_value FROM audit_logs');
     expect(JSON.stringify(logs.rows)).not.toContain(temporaryPassword);
-    const again = await admin.post('/users', { email: 'asha@nit.example', fullName: 'B', roles: ['STUDENT'] }).expect(409);
+    const again = await admin.post('/users', { email: 'asha@nit.example', fullName: 'B' }).expect(409);
     expect(again.body.error.code).toBe('EMAIL_TAKEN');
-    await admin.post('/users', { email: 'x', fullName: '', roles: [] }).expect(400);
+    await admin.post('/users', { email: 'x', fullName: '' }).expect(400);
   });
 
   test('deactivating logs the user out at once; activating lets them back in', async () => {
@@ -105,12 +105,19 @@ describe('user accounts', () => {
   });
 
   test('profile and role changes are saved and audited', async () => {
-    const id = await createUser('ravi@nit.example', ['FACULTY']);
+    const id = await createUser('ravi@nit.example', ['ADMIN']);
+    await pool.query(`INSERT INTO departments (institute_id, code, name) VALUES (1, 'TMP', 'Temporary') ON CONFLICT DO NOTHING`);
+    // Roles that need a profile are refused without one, and HOD comes only from an assignment.
+    for (const roles of [['ADMIN', 'FACULTY'], ['ADMIN', 'STUDENT'], ['ADMIN', 'HOD']]) {
+      await admin.put(`/users/${id}/roles`, { roles }).expect(409);
+    }
+    await pool.query(`INSERT INTO faculty (user_id, institute_id, faculty_code, department_id, designation)
+                      SELECT $1, 1, 'F900', id, 'Professor' FROM departments WHERE code = 'TMP'`, [id]);
     await admin.patch(`/users/${id}`, { fullName: 'Ravi K' }).expect(200);
-    const res = await admin.put(`/users/${id}/roles`, { roles: ['HOD', 'FACULTY'] }).expect(200);
-    expect(res.body.data).toMatchObject({ fullName: 'Ravi K', roles: ['FACULTY', 'HOD'] });
+    const res = await admin.put(`/users/${id}/roles`, { roles: ['FACULTY', 'ADMIN'] }).expect(200);
+    expect(res.body.data).toMatchObject({ fullName: 'Ravi K', roles: ['FACULTY', 'ADMIN'] });
     expect((await auditRows('USER_ROLES_CHANGED')).at(-1)).toMatchObject({
-      old_value: { roles: ['FACULTY'] }, new_value: { roles: ['FACULTY', 'HOD'] },
+      old_value: { roles: ['ADMIN'] }, new_value: { roles: ['FACULTY', 'ADMIN'] },
     });
     await admin.patch(`/users/${id}`, { email: 'admin@nit.example' }).expect(409);
   });
@@ -124,6 +131,8 @@ describe('user accounts', () => {
   test('two admins deactivating each other leave one active', async () => {
     const secondId = await createUser('admin2@nit.example', ['ADMIN']);
     const second = await loggedIn('admin2@nit.example', app);
+    await pool.query(`UPDATE users SET status = 'INACTIVE' WHERE email NOT LIKE 'admin%'
+                      AND id IN (SELECT user_id FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.code = 'ADMIN')`);
     const results = await Promise.all([
       admin.patch(`/users/${secondId}/status`, { status: 'INACTIVE' }),
       second.patch(`/users/${adminId}/status`, { status: 'INACTIVE' }),

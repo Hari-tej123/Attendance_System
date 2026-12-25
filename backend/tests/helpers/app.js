@@ -30,14 +30,14 @@ async function browser(app = createApp()) {
     return data === undefined ? req : req.send(data);
   };
   return {
-    agent, get: call('get'), post: call('post'), patch: call('patch'), put: call('put'),
+    agent, get: call('get'), post: call('post'), patch: call('patch'), put: call('put'), del: call('delete'),
     login: (email, password = PASSWORD) => call('post')('/auth/login', { email, password }),
   };
 }
 
-async function loggedIn(email, app) {
+async function loggedIn(email, app, password = PASSWORD) {
   const session = await browser(app);
-  await session.login(email).expect(200);
+  await session.login(email, password).expect(200);
   return session;
 }
 

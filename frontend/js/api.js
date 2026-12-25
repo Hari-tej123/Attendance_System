@@ -18,10 +18,11 @@ async function send(method, path, body) {
     csrfToken ??= (await send('GET', '/auth/csrf')).data.csrfToken;
     headers['X-CSRF-Token'] = csrfToken;
   }
-  if (body !== undefined) headers['Content-Type'] = 'application/json';
+  const isFile = body instanceof FormData; // the browser sets that content type itself
+  if (body !== undefined && !isFile) headers['Content-Type'] = 'application/json';
   let response;
   try {
-    response = await fetch(BASE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+    response = await fetch(BASE + path, { method, headers, body: body === undefined || isFile ? body : JSON.stringify(body) });
   } catch {
     throw new ApiError(0, { code: 'OFFLINE', message: 'Cannot reach the server. Check your connection and try again.' });
   }
@@ -72,9 +73,25 @@ export function query(params) {
   return used.length ? `?${new URLSearchParams(used)}` : '';
 }
 
+/** Every item of a paged list, for menus. */
+export async function loadAll(path, params = {}) {
+  const items = [];
+  for (let page = 1; ; page += 1) {
+    const { data, meta } = await request('GET', path + query({ ...params, page, pageSize: 100 }));
+    items.push(...data);
+    if (page >= meta.totalPages) return items;
+  }
+}
+
 export const api = {
   get: (path) => request('GET', path),
   post: (path, body) => request('POST', path, body),
   patch: (path, body) => request('PATCH', path, body),
   put: (path, body) => request('PUT', path, body),
+  remove: (path) => request('DELETE', path),
+  upload(path, file) {
+    const body = new FormData();
+    body.append('file', file);
+    return request('POST', path, body);
+  },
 };

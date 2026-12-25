@@ -1,4 +1,5 @@
 const express = require('express');
+const addAcademicRoutes = require('./academicRoutes');
 const admin = require('../controllers/adminController');
 const auth = require('../controllers/authController');
 const departments = require('../controllers/departmentController');
@@ -63,5 +64,6 @@ module.exports = function createApiRouter() {
     validate({ params: idParams, body: adminSchemas.setPermissions }), admin.setRolePermissions);
   router.get('/audit-logs', requirePermission(P.AUDIT_VIEW), validate({ query: adminSchemas.listAudit }), admin.listAudit);
   router.get('/audit-logs/actions', requirePermission(P.AUDIT_VIEW), admin.listAuditActions);
+  addAcademicRoutes(router);
   return router;
 };

@@ -1,5 +1,6 @@
-const { withTransaction } = require('../config/db');
+const { pool, withTransaction } = require('../config/db');
 const { ROLES } = require('../models/constants');
+const auditLog = require('../repositories/auditRepository');
 const departments = require('../repositories/departmentRepository');
 const faculty = require('../repositories/facultyRepository');
 const hodAssignments = require('../repositories/hodAssignmentRepository');
@@ -25,6 +26,19 @@ async function createAdmin({ email, fullName }) {
     });
   });
   return password;
+}
+
+/**
+ * How far demo data was loaded: 'none', 'people' (departments and staff only), 'partial' (a
+ * later step stopped half-way) or 'complete'. Also returns the demo administrator's context.
+ */
+async function demoState(adminEmail) {
+  const admin = await users.findCredentialsByEmail(pool, adminEmail);
+  if (!admin) return { state: 'none' };
+  const ctx = { user: { id: admin.id, instituteId: admin.instituteId, roles: [ROLES.ADMIN] } };
+  const seen = await auditLog.listActions(pool, admin.instituteId);
+  if (seen.includes('DEMO_SEEDED')) return { state: 'complete', ctx };
+  return { state: seen.includes('ACADEMIC_YEAR_CREATED') ? 'partial' : 'people', ctx };
 }
 
 /** Loads the demo people and departments. Returns false if they are already there. */
@@ -58,4 +72,4 @@ async function seedDemo({ password, admin, departmentList, facultyList }) {
   });
 }
 
-module.exports = { createAdmin, seedDemo };
+module.exports = { createAdmin, seedDemo, demoState };

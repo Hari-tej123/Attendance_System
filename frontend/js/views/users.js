@@ -32,11 +32,13 @@ export function usersView({ user: me }) {
   }
 
   function add() {
-    openDialog('Add user', (close) => form({
+    openDialog('Add administrator', (close) => [
+      h('p', { class: 'muted' }, 'Students and faculty get their login when you add them on the Students and Faculty pages.'),
+      form({
       submit: 'Create', extra: cancel(close),
       async onSubmit(data) {
         const { data: created } = await api.post('/users', {
-          fullName: data.get('fullName'), email: data.get('email'), roles: data.getAll('roles'),
+          fullName: data.get('fullName'), email: data.get('email'),
         });
         close();
         reload();
@@ -44,8 +46,7 @@ export function usersView({ user: me }) {
       },
     },
     field('Full name', input('fullName', { maxlength: 200 })),
-    field('Institute email', input('email', { type: 'email', maxlength: 254 })),
-    checkboxes('Roles', 'roles', ROLES)));
+    field('Institute email', input('email', { type: 'email', maxlength: 254 })))]);
   }
 
   function manage(u) {
@@ -115,7 +116,7 @@ export function usersView({ user: me }) {
 
   reload();
   return [
-    pageHead('Users', h('button', { class: 'btn primary', type: 'button', onClick: add }, 'Add user')),
+    pageHead('Users', h('button', { class: 'btn primary', type: 'button', onClick: add }, 'Add administrator')),
     h('section', { class: 'card' },
       h('div', { class: 'filters' },
         field('Search', search),

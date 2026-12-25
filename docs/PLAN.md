@@ -1,6 +1,6 @@
 # CampusAttend: build plan
 
-Status: **phase 1 complete, awaiting review. Phase 2 not started.**
+Status: **phases 1 and 2 complete, phase 2 awaiting review. Phase 3 not started.**
 
 IDs refer to [srs.md](srs.md): FR (functional), BR (business rule), NFR (non-functional). "Dec"
 marks a project decision that is not in the SRS. A phase is complete only when its tasks are
@@ -24,27 +24,27 @@ ticked, the full test suite passes, this file is updated and the work is committ
 
 ## Phase 2: Academic management
 
-- [ ] 2.1 Programmes, batches, academic years, semesters. FR-009, FR-010, FR-011, BR-013
-- [ ] 2.2 Academic calendar: holidays, working days, exam periods, deadlines. FR-012
-- [ ] 2.3 Students and faculty, with paged lists and bulk move to the next semester. FR-013, FR-014, NFR-003
-- [ ] 2.4 HOD assignment and the reusable department-scope check. NFR-031, Dec
-- [ ] 2.5 Courses and categories. FR-015, FR-016
-- [ ] 2.6 Offerings and their configuration. FR-017, FR-018, FR-021, BR-003
-- [ ] 2.7 Faculty assignment, several per offering, with dates. FR-020, FR-054
-- [ ] 2.8 Eligibility rules. FR-019, FR-028, BR-002
-- [ ] 2.9 Registration core: one path for every source, with offering lock, capacity, duplicate and eligibility checks. FR-022, FR-029, FR-030, BR-001
-- [ ] 2.10 Bulk core registration with preview. FR-023
-- [ ] 2.11 Student self-registration: open and professional electives, minor, honors, NPTEL. FR-024, FR-025, FR-026, FR-027
-- [ ] 2.12 Approval, withdrawal, modification and the exception path. FR-031, FR-033, FR-034, BR-009, BR-011
-- [ ] 2.13 Finalisation, per offering or for many at once. FR-036
-- [ ] 2.14 External learning records, kept apart from registrations. FR-027
-- [ ] 2.15 CSV/Excel import of students, faculty and registrations: dry run, row-wise errors, all or nothing. FR-032, FR-102, FR-103
-- [ ] 2.16 Classrooms, class types, timetable, slots, publish. FR-037, FR-040, FR-042
-- [ ] 2.17 Conflict detection: faculty, room, student group, offering, individual student. FR-035, FR-041, BR-014
-- [ ] 2.18 Faculty and student timetables. FR-038, FR-039
-- [ ] 2.19 Screens for all of the above. NFR-024
-- [ ] 2.20 Seed, part 2: 60+ students, courses, cross-department elective, NPTEL, registrations, timetable. Dec
-- [ ] 2.21 Tests: SRS 13.2, faculty refused on student-only endpoints, two students competing for the last seat, import errors, re-registration after withdrawal
+- [x] 2.1 Programmes, batches, academic years, semesters. FR-009, FR-010, FR-011, BR-013
+- [x] 2.2 Academic calendar: holidays, working days, exam periods, deadlines. FR-012
+- [x] 2.3 Students and faculty, with paged lists and bulk move to the next semester. FR-013, FR-014, NFR-003
+- [x] 2.4 HOD assignment and the reusable department-scope check. NFR-031, Dec
+- [x] 2.5 Courses and categories. FR-015, FR-016
+- [x] 2.6 Offerings and their configuration. FR-017, FR-018, FR-021, BR-003
+- [x] 2.7 Faculty assignment, several per offering, with dates. FR-020, FR-054
+- [x] 2.8 Eligibility rules. FR-019, FR-028, BR-002
+- [x] 2.9 Registration core: one path for every source, with offering lock, capacity, duplicate and eligibility checks. FR-022, FR-029, FR-030, BR-001
+- [x] 2.10 Bulk core registration with preview. FR-023
+- [x] 2.11 Student self-registration: open and professional electives, minor, honors, NPTEL. FR-024, FR-025, FR-026, FR-027
+- [x] 2.12 Approval, withdrawal, modification and the exception path. FR-031, FR-033, FR-034, BR-009, BR-011
+- [x] 2.13 Finalisation, per offering or for many at once. FR-036
+- [x] 2.14 External learning records, kept apart from registrations. FR-027
+- [x] 2.15 CSV/Excel import of students, faculty and registrations: dry run, row-wise errors, all or nothing. FR-032, FR-102, FR-103
+- [x] 2.16 Classrooms, class types, timetable, slots, publish. FR-037, FR-040, FR-042
+- [x] 2.17 Conflict detection: faculty, room, student group (found through shared registrations), offering, individual student. FR-035, FR-041, BR-014
+- [x] 2.18 Faculty and student timetables. FR-038, FR-039
+- [x] 2.19 Screens for all of the above. NFR-024
+- [x] 2.20 Seed, part 2: 60+ students, courses, cross-department elective, NPTEL, registrations, timetable. Dec
+- [x] 2.21 Tests: SRS 13.2, faculty refused on student-only endpoints, two students competing for the last seat, import errors, re-registration after withdrawal
 
 ## Phase 3: Attendance engine
 
@@ -101,7 +101,7 @@ from phase 1 onwards.
 | Phase | Added endpoints |
 |---|---|
 | 1 | `POST /auth/change-password`, `GET /auth/csrf`, `/departments`, `/users` (with status, roles, reset-password), `GET /roles`, `PATCH /roles/:id/permissions`, `GET /audit-logs`, `GET /audit-logs/actions`, `GET /health` |
-| 2 | `/programmes`, `/batches`, `/academic-years`, `/semesters`, `/semesters/:id/calendar`, `/students`, `/faculty`, `/hod-assignments`, `PATCH /course-offerings/:id`, `/course-offerings/:id/faculty`, `/course-offerings/:id/eligibility-rules`, `GET /students/me/available-offerings`, `POST /registrations/bulk`, `POST /registrations/:id/decision`, `/students/import`, `/faculty/import`, `/external-courses`, `/classrooms`, `/class-types`, `/timetables` (with slots, conflicts, publish) |
+| 2 | `/programmes`, `/batches`, `/academic-years`, `/semesters`, `/semesters/:id/calendar`, `/students`, `/faculty`, `/hod-assignments`, `PATCH /course-offerings/:id`, `/course-offerings/:id/faculty`, `/course-offerings/:id/eligibility-rules`, `POST /students/promote`, `/calendar-events/:id`, `GET /students/me/available-offerings`, `POST /students/me/registrations` (and `/:id/drop`), `GET /students/me/external-courses`, `POST /registrations/bulk`, `POST /registrations/:id/decision`, `/students/import`, `/faculty/import`, `/external-courses`, `/external-enrolments`, `/classrooms`, `/class-types`, `/timetables` (with slots, publish; conflicts come with each timetable) |
 | 3 | `/attendance-policies`, `GET /attendance/sessions`, `GET /attendance/sessions/:id/roster`, `POST /attendance/sessions/:id/cancel`, `/lock`, `/unlock`, `POST /attendance/sessions/:id/missing-records` |
 | 4 | `GET /faculty/me/courses/:offeringId/statistics`, `GET /admin/dashboard` |
 | 5 | `POST /attendance-requests/:id/escalate`, `/cancel`, `GET /attendance-requests/:id/document`, `/notifications` (list, read, read-all), `GET /students/me/attendance/:offeringId/prediction`, `GET /reports/defaulters`, `?format=csv` or `xlsx` on every report, `/attendance/sessions/:id/qr`, `POST /attendance/qr-claims` |

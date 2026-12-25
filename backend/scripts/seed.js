@@ -9,7 +9,8 @@ if (config.isProduction) {
   process.exit(1);
 }
 const { pool } = require('../src/config/db');
-const { seedDemo } = require('../src/services/setupService');
+const { seedAcademics } = require('./demoAcademics');
+const { demoState, seedDemo } = require('../src/services/setupService');
 
 const PASSWORD = 'Campus-Demo-1';
 const at = (name) => `${name}@nit.example`;
@@ -34,10 +35,20 @@ const demo = {
   ],
 };
 
-seedDemo(demo)
-  .then((added) => console.log(added
-    ? `Demo data added. Log in as ${demo.admin.email} with password ${PASSWORD}.`
-    : 'Demo data is already there; nothing changed.'))
+async function main() {
+  const before = await demoState(demo.admin.email);
+  if (before.state === 'complete') return 'Demo data is already there; nothing changed.';
+  if (before.state === 'partial') {
+    throw new Error('this database already has an academic year, so the demo semesters were not added. Use an empty database.');
+  }
+  await seedDemo(demo);
+  const { ctx } = await demoState(demo.admin.email);
+  await seedAcademics(ctx, demo);
+  return `Demo data added. Log in as ${demo.admin.email} with password ${PASSWORD}.`;
+}
+
+main()
+  .then((message) => console.log(message))
   .catch((err) => {
     console.error(`Seeding failed: ${err.message}`);
     process.exitCode = 1;

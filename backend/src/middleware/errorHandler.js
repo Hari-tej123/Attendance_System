@@ -12,6 +12,12 @@ function translate(err) {
   // Services check rules first; these catch a race that only the database can see.
   if (err.code === '23505') return new AppError(409, 'DUPLICATE', 'This already exists.');
   if (err.code === '23503') return new AppError(409, 'REFERENCE_CONFLICT', 'A linked record is missing or in use.');
+  if (err.code === '23P01') return new AppError(409, 'DATES_OVERLAP', 'These dates overlap an existing record.');
+  if (err.name === 'MulterError') {
+    return err.code === 'LIMIT_FILE_SIZE'
+      ? new AppError(413, 'TOO_LARGE', 'The file is larger than 2 MB.')
+      : new AppError(400, 'INVALID_UPLOAD', 'Send one file in the field "file".');
+  }
   return null;
 }
 

@@ -11,6 +11,17 @@ async function insert(db, entry) {
       json(entry.oldValue), json(entry.newValue), entry.reason ?? null, entry.requestId ?? null, entry.ip ?? null]);
 }
 
+/** Writes many entries that share a user and request, in one statement. */
+async function insertMany(db, { instituteId, actorId, requestId, ip, action, entityType, reason }, items) {
+  if (!items.length) return;
+  await db.query(
+    `INSERT INTO audit_logs (institute_id, actor_id, action, entity_type, entity_id, old_value, new_value,
+                             reason, request_id, ip_address)
+     SELECT $1, $2, $3, $4, i."entityId", i."oldValue", i."newValue", $5, $6, $7
+     FROM jsonb_to_recordset($8::jsonb) AS i ("entityId" bigint, "oldValue" jsonb, "newValue" jsonb)`,
+    [instituteId, actorId ?? null, action, entityType, reason ?? null, requestId ?? null, ip ?? null, JSON.stringify(items)]);
+}
+
 /** Dates are whole days in India; `to` is included. */
 async function list(db, instituteId, { action, entityType, entityId, actorId, from, to, page, pageSize }) {
   const params = [instituteId, action || null, entityType || null, entityId ?? null, actorId ?? null, from ?? null, to ?? null];
@@ -38,4 +49,4 @@ async function listActions(db, instituteId) {
   return rows.map((r) => r.action);
 }
 
-module.exports = { insert, list, listActions };
+module.exports = { insert, insertMany, list, listActions };

@@ -1,8 +1,9 @@
 # CampusAttend
 
 Attendance management for NITs, built around individual course registrations. The specification is
-in [docs/srs.md](docs/srs.md) and progress is in [docs/PLAN.md](docs/PLAN.md). Phase 1 of 6
-(foundation) is built: login, roles, departments, user accounts and the audit log.
+in [docs/srs.md](docs/srs.md) and progress is in [docs/PLAN.md](docs/PLAN.md). Phases 1
+and 2 of 6 are built: logins, roles and the audit log; and academic management, from students and
+courses to registration and timetables. Attendance comes in phase 3.
 
 ## Run it
 
@@ -29,6 +30,11 @@ everyone is `Campus-Demo-1`.
 | `hod.cse@nit.example`, `hod.ece@nit.example`, `hod.me@nit.example` | HOD and faculty |
 | `faculty1@nit.example` to `faculty4@nit.example` | Faculty |
 | `newfaculty@nit.example` | Faculty who must choose a new password at first login |
+| `student1@nit.example` to `student66@nit.example` | Students, 11 per batch: CSE second year 1 to 11, CSE first year 12 to 22, then ECE and ME in the same order |
+
+The current semester is finalised, with a published timetable. Registration is open for the next
+one, where Web Technologies has one seat left (try `student23`) and Robotics for All needs
+approval by `faculty4`.
 
 To start again with fresh demo data, run `docker compose down -v` (this deletes the local
 CampusAttend database), then the two commands above.

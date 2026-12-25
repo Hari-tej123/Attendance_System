@@ -15,7 +15,15 @@ function record(client, ctx, { action, entityType, entityId, oldValue, newValue,
   });
 }
 
+/** One entry per item ({ entityId, oldValue, newValue }) for bulk changes. */
+function recordMany(client, ctx, { action, entityType, reason }, items) {
+  return auditRepository.insertMany(client, {
+    instituteId: ctx.user.instituteId, actorId: ctx.user.id, requestId: ctx.requestId, ip: ctx.ip,
+    action, entityType, reason,
+  }, items);
+}
+
 const list = (ctx, filters) => auditRepository.list(pool, ctx.user.instituteId, filters);
 const listActions = (ctx) => auditRepository.listActions(pool, ctx.user.instituteId);
 
-module.exports = { record, list, listActions };
+module.exports = { record, recordMany, list, listActions };

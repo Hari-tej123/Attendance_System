@@ -7,7 +7,7 @@ export function h(tag, props = {}, ...children) {
     else if (key === 'class') node.className = value;
     else node.setAttribute(key, value === true ? '' : value);
   }
-  node.append(...children.flat().filter((c) => c !== null && c !== undefined && c !== false));
+  node.append(...children.flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false));
   return node;
 }
 
@@ -19,6 +19,10 @@ export function toast(message) {
 
 const dateTime = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kolkata' });
 export const formatDateTime = (iso) => (iso ? dateTime.format(new Date(iso)) : 'Never');
+
+const dateOnly = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'UTC' });
+/** A class date (YYYY-MM-DD), which has no time zone. */
+export const formatDate = (date) => (date ? dateOnly.format(new Date(`${date}T00:00:00Z`)) : '');
 
 export const badge = (text, kind = '') => h('span', { class: `badge ${kind}` }, text);
 
@@ -92,6 +96,9 @@ function showErrors(node, alert, err) {
   node.querySelector('[aria-invalid]')?.focus();
 }
 
+export const button = (text, onClick, { kind = '', label } = {}) =>
+  h('button', { class: `btn ${kind}`, type: 'button', 'aria-label': label, onClick }, text);
+
 /** Opens a modal dialog. build(close) returns its contents. */
 export function openDialog(title, build) {
   const heading = h('h2', { id: `d${++nextId}` }, title);
@@ -101,6 +108,36 @@ export function openDialog(title, build) {
   dialog.addEventListener('close', () => dialog.remove());
   document.body.append(dialog);
   dialog.showModal();
+}
+
+/** A dialog holding one form, closed once onSubmit succeeds. */
+export function formDialog(title, { submit = 'Save', intro, onSubmit }, ...fields) {
+  openDialog(title, (close) => [intro && h('p', { class: 'muted' }, intro), form({
+    submit,
+    extra: [button('Cancel', close)],
+    async onSubmit(data) {
+      await onSubmit(data);
+      close();
+    },
+  }, ...fields)].filter(Boolean));
+}
+
+/** Asks for a written reason, then runs the action with it. */
+export function reasonDialog(title, message, { submit, label = 'Reason', name = 'reason', onSubmit }) {
+  formDialog(title, { submit, intro: message, onSubmit: (data) => onSubmit(data.get(name)) },
+    field(label, input(name, { maxlength: 500 })));
+}
+
+/** Runs an action. If an administrator may override the refusal, asks for the reason and retries. */
+export async function withException(action) {
+  try {
+    await action({});
+  } catch (err) {
+    if (!err.details?.overridable) throw err;
+    reasonDialog('Make an exception?', `${err.message} You can go ahead with a reason, which is kept in the audit log.`, {
+      submit: 'Go ahead', name: 'exceptionReason', onSubmit: (exceptionReason) => action({ exceptionReason }),
+    });
+  }
 }
 
 export function confirmDialog(title, message, { confirm, danger = false, onConfirm }) {

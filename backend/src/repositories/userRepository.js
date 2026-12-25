@@ -96,7 +96,21 @@ async function list(db, instituteId, { q, role, status, page, pageSize }) {
   return { items: toEntities(rows), total: total.rows[0].n };
 }
 
+async function findProfiles(db, id) {
+  const { rows } = await db.query(
+    `SELECT EXISTS (SELECT 1 FROM students WHERE user_id = $1) AS is_student,
+            EXISTS (SELECT 1 FROM faculty WHERE user_id = $1) AS is_faculty`, [id]);
+  return toEntity(rows[0]);
+}
+
+/** Which of these addresses are already used by an account. */
+async function existingEmails(db, emails) {
+  const { rows } = await db.query('SELECT email FROM users WHERE email = ANY($1::text[])', [emails]);
+  return rows.map((r) => r.email);
+}
+
 module.exports = {
+  findProfiles, existingEmails,
   findBySession, findCredentialsByEmail, lockCredentials, findById, emailExists, create,
   updateProfile, updateStatus, updatePassword, recordLogin, replaceRoles, list,
 };
