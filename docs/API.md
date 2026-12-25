@@ -1,6 +1,6 @@
 # CampusAttend API
 
-Base URL: `/api/v1`. JSON in and out. Covers phases 1 to 5; each phase adds its endpoints here.
+Base URL: `/api/v1`. JSON in and out. Every endpoint is listed here.
 
 ## Conventions
 

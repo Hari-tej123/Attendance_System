@@ -10,6 +10,8 @@ function translate(err) {
   if (err.type === 'entity.too.large') return new AppError(413, 'TOO_LARGE', 'The request is too large.');
   if (err instanceof URIError) return new AppError(400, 'BAD_REQUEST', 'The address is not valid.');
   // Services check rules first; these catch a race that only the database can see.
+  if (err.code === '22021') return new AppError(400, 'VALIDATION_ERROR', 'The text contains a character that is not allowed.');
+  if (err.code === '57014') return new AppError(503, 'TOO_SLOW', 'This took too long. Try again, or choose a shorter period.');
   if (err.code === '23505') return new AppError(409, 'DUPLICATE', 'This already exists.');
   if (err.code === '23503') return new AppError(409, 'REFERENCE_CONFLICT', 'A linked record is missing or in use.');
   if (err.code === '23P01') return new AppError(409, 'DATES_OVERLAP', 'These dates overlap an existing record.');

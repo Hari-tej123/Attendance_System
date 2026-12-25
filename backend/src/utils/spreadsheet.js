@@ -1,8 +1,13 @@
 const { parse } = require('csv-parse/sync');
 const ExcelJS = require('exceljs');
 const { badRequest } = require('./errors');
+const { assertUnpacksWithin } = require('./zip');
+
+const MAX_UNPACKED_BYTES = 30 * 1024 * 1024;
+const MAX_COLUMNS = 100;
 
 const unreadable = (message) => badRequest('UNREADABLE_FILE', message);
+const tooManyRows = (n, maxRows) => unreadable(`The file has ${n} rows; the limit is ${maxRows}.`);
 const headerKey = (value) => String(value ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
 
 function cellText(cell) {
@@ -10,14 +15,17 @@ function cellText(cell) {
   return cell.text.trim();
 }
 
-async function readExcel(buffer) {
+async function readExcel(buffer, maxRows) {
   const workbook = new ExcelJS.Workbook();
   try {
+    assertUnpacksWithin(buffer, MAX_UNPACKED_BYTES);
     await workbook.xlsx.load(buffer);
   } catch {
     throw unreadable('This Excel file cannot be read. Save it as .xlsx and try again.');
   }
   const sheet = workbook.worksheets[0];
+  if (sheet?.columnCount > MAX_COLUMNS) throw unreadable(`The file has more than ${MAX_COLUMNS} columns.`);
+  if (sheet?.actualRowCount > maxRows + 1) throw tooManyRows(sheet.actualRowCount - 1, maxRows);
   const lines = [];
   sheet?.eachRow((row, number) => {
     const cells = [];
@@ -43,7 +51,7 @@ function readCsv(buffer) {
  */
 async function readRows(buffer, { required, optional = [], maxRows }) {
   const isExcel = buffer.subarray(0, 2).toString() === 'PK';
-  const [header, ...lines] = isExcel ? await readExcel(buffer) : readCsv(buffer);
+  const [header, ...lines] = isExcel ? await readExcel(buffer, maxRows) : readCsv(buffer);
   const names = (header?.cells ?? []).map(headerKey);
   const missing = required.filter((name) => !names.includes(name));
   if (missing.length) throw unreadable(`Missing column(s): ${missing.join(', ')}.`);
@@ -57,7 +65,7 @@ async function readRows(buffer, { required, optional = [], maxRows }) {
       values: Object.fromEntries(names.map((name, i) => [name, cells[i]]).filter(([name, value]) => name && value !== undefined && value !== '')),
     }));
   if (!rows.length) throw unreadable('The file has no data rows.');
-  if (rows.length > maxRows) throw unreadable(`The file has ${rows.length} rows; the limit is ${maxRows}.`);
+  if (rows.length > maxRows) throw tooManyRows(rows.length, maxRows);
   return rows;
 }
 

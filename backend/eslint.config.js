@@ -11,8 +11,8 @@ module.exports = [
     languageOptions: { sourceType: 'commonjs', globals: names('process console Buffer __dirname setTimeout clearTimeout fetch URL TextDecoder') },
   },
   {
-    files: ['**/tests/**/*.js'],
-    languageOptions: { globals: names('performance describe test expect beforeAll beforeEach afterAll afterEach jest') },
+    files: ['**/tests/**/*.js', '**/e2e/**/*.js'],
+    languageOptions: { globals: names('performance describe test expect beforeAll beforeEach afterAll afterEach jest document window') },
   },
   {
     files: ['**/frontend/**/*.js'],

@@ -20,7 +20,7 @@ const schema = z.object({
   LOGIN_ATTEMPTS_PER_IP: int(600, 1, 100000),
   TRUST_PROXY_HOPS: int(0, 0, 10),
   APP_URL: z.url().default('http://localhost:3080').transform((v) => v.replace(/\/$/, '')),
-  SMTP_URL: z.string().regex(/^smtps?:\/\//, 'must start with smtp:// or smtps://').optional(),
+  SMTP_URL: z.string().regex(/^(smtps?:\/\/|$)/, 'must start with smtp:// or smtps://').optional(),
   MAIL_FROM: z.string().min(3).default('CampusAttend <no-reply@localhost>'),
 });
 
@@ -49,6 +49,6 @@ module.exports = {
   loginAttemptsPerIp: env.LOGIN_ATTEMPTS_PER_IP,
   trustProxyHops: env.TRUST_PROXY_HOPS,
   appUrl: env.APP_URL,
-  smtpUrl: env.SMTP_URL ?? null,
+  smtpUrl: env.SMTP_URL || null,
   mailFrom: env.MAIL_FROM,
 };

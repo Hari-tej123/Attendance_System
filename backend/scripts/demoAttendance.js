@@ -1,3 +1,4 @@
+const { createHash } = require('node:crypto');
 const { pool, withTransaction } = require('../src/config/db');
 const { semesters } = require('../src/repositories/academicRepositories');
 const academic = require('../src/services/academicService');
@@ -13,11 +14,15 @@ const { today, addDays } = require('../src/utils/dates');
 const AT_ONCE = 8;
 const COURSES = /^(CSE|ECE|ME)(10[1-3]|20[1-3]|340|360|390)$/; // only courses the demo created
 
-/** Every eleventh student or so attends badly, and a few are borderline. */
+/**
+ * In each batch the third student attends badly and the eighth is borderline. Built from roll numbers and
+ * course codes, not database ids, so everyone who seeds on the same day gets the same marks.
+ */
 const RATES = [96, 91, 58, 88, 94, 79, 97, 71, 90, 85, 93];
-function markFor(studentId, seed) {
-  const roll = (studentId * 7919 + seed * 104729 + studentId * seed * 31) % 1000;
-  if (roll < 10 * RATES[studentId % RATES.length]) return roll % 53 === 0 ? 'ON_DUTY' : 'PRESENT';
+function markFor(rollNumber, courseCode, classNumber) {
+  const person = Number(rollNumber.slice(-3));
+  const roll = createHash('sha256').update(`${rollNumber} ${courseCode} ${classNumber}`).digest().readUInt32BE(0) % 1000;
+  if (roll < 10 * RATES[(person - 1) % RATES.length]) return roll % 53 === 0 ? 'ON_DUTY' : 'PRESENT';
   return roll % 13 === 0 ? 'EXCUSED' : 'ABSENT';
 }
 
@@ -60,7 +65,7 @@ async function seedAttendance(ctx) {
     }
     const roster = (await attendanceService.listStudents(ctx, id)).filter((s) => s.onRoster);
     await attendanceService.submit(ctx, id, {
-      records: roster.map((s) => ({ studentId: s.studentId, status: markFor(s.studentId, id) })), topic: `Demo topic ${number}`,
+      records: roster.map((s) => ({ studentId: s.studentId, status: markFor(s.rollNumber, slot.courseCode, number) })), topic: `Demo topic ${number}`,
     }, { notify: false });
     added += 1;
     if (date < lockBefore) await attendanceService.lock(ctx, id);

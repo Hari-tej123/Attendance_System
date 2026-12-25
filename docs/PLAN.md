@@ -1,6 +1,6 @@
 # CampusAttend: build plan
 
-Status: **phases 1 to 5 complete, phase 5 awaiting review. Phase 6 not started.**
+Status: **all six phases complete, phase 6 awaiting review.**
 
 IDs refer to [srs.md](srs.md): FR (functional), BR (business rule), NFR (non-functional). "Dec"
 marks a project decision that is not in the SRS. A phase is complete only when its tasks are
@@ -85,13 +85,40 @@ ticked, the full test suite passes, this file is updated and the work is committ
 
 ## Phase 6: Hardening
 
-- [ ] 6.1 Security review: injection, XSS, CSRF, access to other users' data, dependency audit. NFR-009, NFR-010, NFR-011, NFR-032
-- [ ] 6.2 Load test on a full-size dataset: dashboards under 2 s, submission under 3 s. NFR-001, NFR-002, NFR-004, NFR-019
-- [ ] 6.3 End-to-end browser tests of UC-001 to UC-006, on desktop and phone sizes
-- [ ] 6.4 Production Docker image, HTTPS behind a proxy, health checks. NFR-008
-- [ ] 6.5 Backup and tested restore. NFR-015
-- [ ] 6.6 Deployment guide, data-protection notes, final README and API docs. NFR-020, NFR-028, NFR-033
-- [ ] 6.7 Check every acceptance criterion in SRS section 14
+- [x] 6.1 Security review: injection, XSS, CSRF, access to other users' data, dependency audit. NFR-009, NFR-010, NFR-011, NFR-032
+- [x] 6.2 Load test on a full-size dataset: dashboards under 2 s, submission under 3 s. NFR-001, NFR-002, NFR-004, NFR-019
+- [x] 6.3 End-to-end browser tests of UC-001 to UC-006, on desktop and phone sizes
+- [x] 6.4 Production Docker image, HTTPS behind a proxy, health checks. NFR-008
+- [x] 6.5 Backup and tested restore. NFR-015
+- [x] 6.6 Deployment guide, data-protection notes, final README and API docs. NFR-020, NFR-028, NFR-033
+- [x] 6.7 Check every acceptance criterion in SRS section 14
+
+### Acceptance criteria (SRS section 14)
+
+"Browser" is `backend/e2e/use-cases.spec.js`; the other names are files in `backend/tests`.
+
+| # | Criterion | Checked by |
+|---|---|---|
+| 1 | All four roles can log in | Browser: UC-001, 003, 006 and the administrator test |
+| 2 | Administrators create academic structures | `structure`; browser |
+| 3 | Courses and semester offerings | `structure`, `registration` |
+| 4 | Students registered per offering | `registration`, `import` |
+| 5 | Open electives across departments | `registration`; browser: UC-004 |
+| 6 | NPTEL registrations | `registration`; external records in `import` |
+| 7 | Faculty assigned to offerings | `structure`, `attendance` |
+| 8 | Faculty create class sessions | `attendance`; browser: UC-003 |
+| 9 | Rosters from active registrations | `attendance` |
+| 10 | No duplicate records on submission | `attendance`, including two submissions at once |
+| 11 | Students see attendance by course | `statistics`; browser: UC-002 |
+| 12 | Percentages are correct | `calculation`, `statistics` |
+| 13 | Faculty review attendance history | `attendance` |
+| 14 | Students send correction requests | `requests`; browser: UC-005 |
+| 15 | Authorised users approve corrections | `requests`; browser: UC-005 |
+| 16 | HODs see department analytics | `statistics`; browser: UC-006 |
+| 17 | Reports | `reports`; browser: UC-006 |
+| 18 | Unauthorised access is prevented | `security` (every route), `auth`, `admin`, `statistics` |
+| 19 | Attendance changes are auditable | `attendance`, `requests`, `security` |
+| 20 | Critical workflows pass integration tests | The full suite and the browser tests |
 
 ## Endpoints to add to SRS section 9
 
@@ -176,6 +203,9 @@ Applied unless you object.
 - **Email** is optional and off until `SMTP_URL` is set. Low attendance and correction requests are emailed; notices of submitted attendance stay in the app.
 - **Reports** list students registered now, like the student lists. Every downloaded file is noted in the audit log.
 - **QR codes** work only on the day of the class. A scan fills in the marking screen; attendance is saved only when faculty submit it. Sharing a photo of a code within its lifetime cannot be prevented, so faculty should check the scans.
+- **Production** connects to the database as a restricted user, `campus_app`, which `migrate.js` sets up when `APP_DB_PASSWORD` is given.
+- **Uploaded Excel files** may unpack to at most 30 MB and 100 columns, so a small file cannot fill the memory.
+- **Browser tests** use the Edge or Chrome already installed; Playwright downloads nothing.
 - **Login** is by institute email. There is no email password reset; an admin issues a temporary password.
 - **Login rate limit** is by account and IP address, with a much higher limit per IP address, since a campus shares one.
 - **Documents** are PDF, JPG or PNG up to 2 MB, stored in PostgreSQL so they are backed up with everything else.

@@ -1,7 +1,9 @@
 .git
 docs
+deploy
 **/node_modules
 **/.env
 **/.env.*
 backend/tests
+backend/e2e
 backend/coverage

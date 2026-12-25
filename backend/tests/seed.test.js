@@ -46,4 +46,4 @@ test('the demo data loads, follows the rules and can be run twice', async () => 
   expect(states).toEqual(['APPROVED', 'ESCALATED', 'PENDING', 'PENDING', 'REJECTED']);
   const types = (await pool.query('SELECT DISTINCT type FROM notifications ORDER BY type')).rows.map((r) => r.type);
   expect(types).toEqual(['LOW_ATTENDANCE', 'REQUEST_DECIDED', 'REQUEST_ESCALATED', 'REQUEST_RECEIVED']);
-}, 60000);
+}, 180000); // about 30 seconds on mains power, twice that on a laptop battery

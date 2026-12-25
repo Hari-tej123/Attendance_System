@@ -29,7 +29,8 @@ Run from `backend/` unless noted.
 | `npm run create-admin` | Create the first admin |
 | `npm run seed` | Fake demo data; refuses to run in production |
 | `npm test` | Full suite; needs `docker compose up -d --wait db-test` |
-| `npm run perf` | Times every dashboard and report on 1.3 million records in the test database (about 45 s) |
+| `npm run test:e2e` | Playwright, UC-001 to UC-006 on desktop and phone sizes; uses installed Edge or Chrome (about 80 s) |
+| `npm run perf` | Times every dashboard and report on 1.3 million records, then with 150 users at once (about 75 s) |
 | `npm run lint` | ESLint |
 
 ## Conventions
@@ -69,4 +70,6 @@ Run from `backend/` unless noted.
 - A new table with `updated_at` needs its own `trg_updated_at` trigger.
 - Scheduled jobs (`backend/src/jobs`) start in `server.js`, never in `createApp`, and must be safe to run twice.
 - Every record change goes through `saveRecord` in attendanceService, which writes the audit entry.
+- Production files are in `deploy/`. The app there runs as database role `campus_app`; `scripts/migrate.js` grants its rights.
+- `tests/security.test.js` walks every route; a new public or cross-role route must be added there on purpose.
 - Port 3000 on the developer's machine belongs to another project; use 3080.

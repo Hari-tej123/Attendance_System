@@ -1,12 +1,14 @@
 # CampusAttend
 
 Attendance management for NITs, built around individual course registrations. The specification is
-in [docs/srs.md](docs/srs.md) and progress is in [docs/PLAN.md](docs/PLAN.md). Phases 1
-to 5 of 6 are built: logins, roles and the audit log; academic management, from students and courses
+in [docs/srs.md](docs/srs.md) and the decisions and checks are in [docs/PLAN.md](docs/PLAN.md). It covers
+logins, roles and the audit log; academic management, from students and courses
 to registration and timetables; attendance; dashboards; and correction requests, notifications,
-prediction, reports with CSV and Excel files, and QR check-in. Phase 6 is hardening and deployment.
+prediction, reports with CSV and Excel files, and QR check-in.
 
-## Run it
+To run it on a server, follow [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Run it on your computer
 
 Needs Docker Desktop. From this folder:
 
@@ -71,7 +73,8 @@ Needs Node.js 24 or later. Install packages with `npm ci` in `backend/`, copy
 | `npm run dev` | Run with automatic restart, using the Docker database |
 | `npm run migrate` | Apply new migrations |
 | `npm test` | Full test suite; first run `docker compose up -d --wait db-test` |
-| `npm run perf` | Time every dashboard and report on 1.3 million records in the test database |
+| `npm run test:e2e` | The main use cases in a real browser, on desktop and phone sizes (about 80 s); needs `db-test` and Edge or Chrome |
+| `npm run perf` | Time every dashboard and report on 1.3 million records, then with 150 people at once (about 75 s) |
 | `npm run lint` | Check code style |
 
 The API is described in [docs/API.md](docs/API.md) and the database in [docs/SCHEMA.md](docs/SCHEMA.md).

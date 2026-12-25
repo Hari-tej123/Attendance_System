@@ -384,6 +384,7 @@ CREATE TABLE course_registrations (
 CREATE UNIQUE INDEX ux_registration_live ON course_registrations (student_id, offering_id)
   WHERE status IN ('PENDING','ACTIVE');
 CREATE INDEX ix_registrations_offering ON course_registrations (offering_id, status);
+CREATE INDEX ix_registrations_student ON course_registrations (student_id, offering_id); -- also withdrawn ones
 ```
 
 ### 3.5 Timetable

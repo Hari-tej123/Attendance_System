@@ -15,6 +15,19 @@ const TOTAL = `count(*) FILTER (WHERE ps.treatment <> 'EXCLUDED')`;
 const STANDING = `CASE WHEN total = 0 THEN 'NO_CLASSES' WHEN 100 * attended < required_percent * total THEN 'BELOW'
   WHEN 100 * attended < warning_percent * total THEN 'WARNING' ELSE 'GOOD' END`;
 
+/**
+ * The CTE `counted`: attended and total for each student and course in `mine`. For the whole institute it
+ * reads the records without joining `mine`, because PostgreSQL shares only such a scan between processor cores.
+ */
+function perStudent(p, { whole, pairs, dates }) {
+  const from = whole ? 'course_offerings o' : 'mine o';
+  const offering = whole ? 'o.id' : 'o.offering_id';
+  return `counted AS (
+      SELECT a.offering_id, a.student_id, ${ATTENDED} AS attended, ${TOTAL} AS total
+      FROM ${from} JOIN ${counted(p, dates)} ON a.offering_id = ${offering} ${pairs && !whole ? 'AND a.student_id = o.student_id' : ''} JOIN ${TREATMENT}
+      ${whole ? 'WHERE o.id = ANY(ARRAY(SELECT DISTINCT offering_id FROM mine))' : ''} GROUP BY a.offering_id, a.student_id)`;
+}
+
 /** Runs a query built on a CTE called `rows`, one page at a time. */
 async function pageOfRows(db, ctes, { where, orderBy }, p, { page, pageSize }) {
   const count = `SELECT count(*) AS n FROM rows WHERE ${where}`;
@@ -46,10 +59,7 @@ function enrolments(p, semesterId, scope, { q, offeringId, studentId, ...dates }
       JOIN attendance_policies pol ON pol.id = o.policy_id JOIN students st ON st.id = r.student_id JOIN users u ON u.id = st.user_id
       JOIN batches b ON b.id = st.batch_id JOIN programmes pr ON pr.id = b.programme_id JOIN departments d ON d.id = pr.department_id
       WHERE ${where}),
-    counted AS (
-      SELECT o.offering_id, o.student_id, ${ATTENDED} AS attended, ${TOTAL} AS total
-      FROM mine o JOIN ${counted(p, dates)} ON a.offering_id = o.offering_id AND a.student_id = o.student_id
-      JOIN ${TREATMENT} GROUP BY o.offering_id, o.student_id),
+    ${perStudent(p, { whole: scope.all && !offeringId && !studentId && !q, pairs: true, dates })},
     sums AS (
       SELECT m.*, COALESCE(k.attended, 0) AS attended, COALESCE(k.total, 0) AS total
       FROM mine m LEFT JOIN counted k ON k.offering_id = m.offering_id AND k.student_id = m.student_id),
@@ -90,15 +100,13 @@ function courses(p, semesterId, scope, { q, offeringId, ...dates } = {}) {
       FROM course_offerings o JOIN courses c ON c.id = o.course_id JOIN departments d ON d.id = o.department_id
       JOIN semesters sem ON sem.id = o.semester_id JOIN academic_years y ON y.id = sem.academic_year_id
       JOIN attendance_policies pol ON pol.id = o.policy_id WHERE ${where}),
-    counted AS (
-      SELECT o.id, a.student_id, ${ATTENDED} AS attended, ${TOTAL} AS total
-      FROM mine o JOIN ${counted(p, dates)} ON a.offering_id = o.id JOIN ${TREATMENT} GROUP BY o.id, a.student_id),
-    totals AS (SELECT id, sum(attended) AS attended, sum(total) AS total FROM counted GROUP BY id),
+    ${perStudent(p, { whole: scope.all && !offeringId && !q, dates })},
+    totals AS (SELECT offering_id AS id, sum(attended) AS attended, sum(total) AS total FROM counted GROUP BY offering_id),
     people AS (
       SELECT o.id, count(*) AS students,
         count(*) FILTER (WHERE k.total > 0 AND 100 * k.attended < o.required_percent * k.total) AS below
       FROM mine o JOIN course_registrations r ON r.offering_id = o.id AND r.status = 'ACTIVE'
-      LEFT JOIN counted k ON k.id = o.id AND k.student_id = r.student_id GROUP BY o.id),
+      LEFT JOIN counted k ON k.offering_id = o.id AND k.student_id = r.student_id GROUP BY o.id),
     held AS (
       SELECT o.id, count(*) FILTER (WHERE s.status = 'SUBMITTED') AS classes, count(*) FILTER (WHERE s.status = 'CANCELLED') AS cancelled,
         max(s.class_date) FILTER (WHERE s.status = 'SUBMITTED') AS last_class_date
@@ -236,7 +244,7 @@ async function listHistory(db, studentId, scope, { offeringId, semesterId, from,
   const student = p.add(studentId);
   const when = (condition, value) => (value === undefined ? null : `${condition} ${p.add(value)}`);
   const where = allOf([
-    `s.offering_id IN (SELECT offering_id FROM course_registrations WHERE student_id = ${student})`, `s.status <> 'OPEN'`,
+    `s.offering_id = ANY(ARRAY(SELECT offering_id FROM course_registrations WHERE student_id = ${student}))`, `s.status <> 'OPEN'`,
     `(a.id IS NOT NULL OR EXISTS (SELECT 1 FROM course_registrations r WHERE r.offering_id = s.offering_id AND r.student_id = ${student}
       AND r.status IN ('ACTIVE','WITHDRAWN') AND r.effective_from <= s.class_date AND (r.effective_to IS NULL OR r.effective_to > s.class_date)))`,
     offeringScope(p, scope), when('s.offering_id =', offeringId), semesterId === undefined ? null : inSemester(p, semesterId),
