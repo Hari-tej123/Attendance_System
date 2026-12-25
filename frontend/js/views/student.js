@@ -1,9 +1,10 @@
 import { api, query } from '../api.js';
 import { trendCard } from '../charts.js';
 import { listCard } from '../crud.js';
-import { asyncRegion, button, formatDate, h, pageHead } from '../dom.js';
+import { asyncRegion, button, field, form, formatDate, h, input, pageHead } from '../dom.js';
 import { ATTENDANCE, termName } from '../options.js';
 import { attendanceSummary, courseCode, historyColumns, historyTable, plural } from '../statistics.js';
+import { correctionColumn } from './requests.js';
 
 const courseCard = (c, base) => h('article', { class: 'card' },
   h('h3', {}, h('a', { href: `${base}/${c.offeringId}` }, courseCode(c))), h('p', {}, c.courseName), attendanceSummary(c));
@@ -82,25 +83,63 @@ function calendarCard(path) {
   return h('section', { class: 'card' }, h('div', { class: 'daybar' }, button('‹', () => go(-1), { label: 'Previous month' }), heading, button('›', () => go(1), { label: 'Next month' })), region);
 }
 
-const historyCard = (path, { withCourse = true, filters } = {}) => listCard({
-  caption: 'Classes', path: `${path}/history`, filters, columns: historyColumns(withCourse), empty: 'No classes match.',
-  filterDefs: [{ name: 'status', label: 'Attendance', options: Object.entries(ATTENDANCE) }],
-}).card;
+const OWN = '/students/me/attendance';
 
-function tabs(current) {
-  return h('nav', { class: 'tabs', 'aria-label': 'Attendance' }, [['', 'Calendar and history'], ['/exemptions', 'Exemptions']].map(([path, text]) =>
-    h('a', { href: `#/my-attendance${path}`, 'aria-current': path === current ? 'page' : null }, text)));
+function historyCard(path, { withCourse = true, filters } = {}) {
+  const list = listCard({
+    caption: 'Classes', path: `${path}/history`, filters, empty: 'No classes match.',
+    columns: historyColumns(withCourse, path === OWN && correctionColumn(() => list.reload())),
+    filterDefs: [{ name: 'status', label: 'Attendance', options: Object.entries(ATTENDANCE) }],
+  });
+  return list.card;
+}
+
+/** Also shown on the pages for correction requests and the report. */
+export function attendanceTabs(current) {
+  return h('nav', { class: 'tabs', 'aria-label': 'Attendance' }, [['/my-attendance', 'Calendar and history'], ['/my-attendance/exemptions', 'Exemptions'],
+    ['/my-requests', 'Correction requests'], ['/my-report', 'Report']].map(([path, text]) =>
+    h('a', { href: `#${path}`, 'aria-current': path === current ? 'page' : null }, text)));
 }
 
 export function myAttendanceView({ param }) {
-  const path = '/students/me/attendance';
+  const path = OWN;
   if (param === 'exemptions') {
-    return [pageHead('My attendance'), tabs('/exemptions'),
+    return [pageHead('My attendance'), attendanceTabs('/my-attendance/exemptions'),
       h('p', { class: 'muted' }, 'Classes you were excused from, or missed because you were on duty for the institute.'),
       listCard({ caption: 'Exemptions', path: `${path}/history`, filters: { exempt: true }, columns: historyColumns(), empty: 'You have no exemptions.' }).card];
   }
   if (param) return coursePage(path, param, '#/my-attendance', 'My attendance');
-  return [pageHead('My attendance'), tabs(''), calendarCard(path), h('h2', {}, 'History'), historyCard(path)];
+  return [pageHead('My attendance'), attendanceTabs('/my-attendance'), calendarCard(path), h('h2', {}, 'History'), historyCard(path)];
+}
+
+// ---- What if
+
+const PLAN = {
+  reached: (p) => (p.classesCanMiss ? `You can miss the next ${plural(p.classesCanMiss, 'class', 'classes')} and stay at ${p.target}% or above.` : `You are at ${p.target}% or above, but missing the next class would take you below it.`),
+  short: (p) => `Attend the next ${plural(p.classesNeeded, 'class', 'classes')} in a row to reach ${p.target}%.`,
+};
+function planText(p) {
+  if (!p.total) return 'No classes have been counted yet.';
+  if (p.classesNeeded === null) return 'You have missed a class, so 100% can no longer be reached.';
+  return p.classesNeeded ? PLAN.short(p) : PLAN.reached(p);
+}
+
+function predictionCard(offeringId) {
+  let target;
+  const { region, reload } = asyncRegion(() => api.get(`${OWN}/${offeringId}/prediction${query({ target })}`), ({ data }) => [
+    h('p', {}, h('strong', {}, planText(data))),
+    form({
+      submit: 'Calculate',
+      async onSubmit(values) {
+        const next = values.get('target');
+        await api.get(`${OWN}/${offeringId}/prediction${query({ target: next || 'none' })}`); // shows a wrong target in the form
+        target = next;
+        reload();
+      },
+    }, field('Target (%)', input('target', { type: 'number', min: 1, max: 100, step: 1, value: data.target }))),
+  ]);
+  reload();
+  return h('section', { class: 'card' }, h('h2', {}, 'Plan ahead'), region);
 }
 
 // ---- One course of one student, for the student or for staff
@@ -108,9 +147,9 @@ export function myAttendanceView({ param }) {
 function coursePage(path, offeringId, back, backText) {
   const { region, reload } = asyncRegion(() => api.get(`${path}/${offeringId}`), ({ data }) => [
     pageHead(`${courseCode(data.course)} ${data.course.courseName}`), h('p', { class: 'muted' }, termName(data.course)),
-    h('section', { class: 'card' }, attendanceSummary(data.course)), trendCard(data),
+    h('section', { class: 'card' }, attendanceSummary(data.course)), path === OWN && predictionCard(offeringId), trendCard(data),
     h('h2', {}, 'Classes'), historyCard(path, { withCourse: false, filters: { offeringId } }),
-  ]);
+  ].filter(Boolean));
   reload();
   return [h('p', {}, h('a', { href: back }, `← ${backText}`)), region];
 }
@@ -120,7 +159,7 @@ export function studentView({ param }) {
   const path = `/students/${id}/attendance`;
   if (offeringId) return coursePage(path, offeringId, `#/student/${id}`, 'All courses of this student');
   const { region, reload } = asyncRegion(() => api.get(path), ({ data: { student: s, courses } }) => [
-    pageHead(s.fullName), h('p', { class: 'muted' }, `${s.rollNumber}, ${s.batchName}, ${s.departmentCode}, semester ${s.currentSemesterNo}${s.section ? `, section ${s.section}` : ''}`),
+    pageHead(s.fullName, h('a', { class: 'btn', href: `#/reports/student/${id}` }, 'Report')), h('p', { class: 'muted' }, `${s.rollNumber}, ${s.batchName}, ${s.departmentCode}, semester ${s.currentSemesterNo}${s.section ? `, section ${s.section}` : ''}`),
     ...(courses.length ? [...Map.groupBy(courses, termName)].map(([term, list]) => h('section', {}, h('h2', {}, term), h('div', { class: 'grid' }, list.map((c) => courseCard(c, `#/student/${id}`)))))
       : [h('p', { class: 'state' }, 'This student has no courses yet.')]),
     courses.length > 0 && calendarCard(path),

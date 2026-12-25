@@ -19,5 +19,6 @@ module.exports = {
   }),
   month: z.strictObject({ month: z.string().regex(/^20\d\d-(0[1-9]|1[0-2])$/, 'Use the format YYYY-MM') }),
   studentCourse: z.strictObject({ id, offeringId: id }),
+  target: z.strictObject({ target: z.coerce.number('Enter a whole number from 1 to 100').int('Use a whole number').min(1, 'Use 1 or more').max(100, 'Use 100 or less').optional() }),
   ownCourse: z.strictObject({ offeringId: id }),
 };

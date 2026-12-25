@@ -1,6 +1,6 @@
 # CampusAttend API
 
-Base URL: `/api/v1`. JSON in and out. Covers phases 1 to 4; each phase adds its endpoints here.
+Base URL: `/api/v1`. JSON in and out. Covers phases 1 to 5; each phase adds its endpoints here.
 
 ## Conventions
 
@@ -269,7 +269,8 @@ Statuses are `PRESENT`, `ABSENT`, `ON_DUTY` and `EXCUSED`.
 `GET` and `POST /attendance-policies`, `GET` and `PATCH /attendance-policies/:id`. Not paged.
 
 Fields: `name`, `requiredPercent`, `warningPercent`, `defaultMark` (`PRESENT` or `ABSENT`),
-`backdateLimitDays`, `lockAfterHours` (null: never), `isDefault`, `isActive` (PATCH), and `statuses`: how
+`backdateLimitDays`, `lockAfterHours` (null: never), `minClassesForAlert`, `correctionWindowDays`,
+`escalateAfterDays`, `allowDocuments`, `qrTtlSeconds` (15 to 900), `isDefault`, `isActive` (PATCH), and `statuses`: how
 `ON_DUTY` and `EXCUSED` count (`treatment`: `ATTENDED`, `NOT_ATTENDED`, `EXCLUDED`; `isEnabled`). An edit
 recalculates open semesters at once. `POLICY_IN_USE`: a closed semester uses it, so its calculation
 is fixed. `DEFAULT_POLICY`: there is always exactly one active default.
@@ -286,7 +287,8 @@ two decimals and null when nothing counts. Lists are paged.
 |---|---|---|
 | GET | `/students/me/dashboard` | `semesterId`\*. `{ semester, courses, today: { notice, classes }, recent }` |
 | GET | `/students/me/attendance/:offeringId` | `{ course, weekly, monthly }` |
-| GET | `/students/me/attendance/history` | `offeringId`, `semesterId`, `from`, `to`, `status`, `exempt=true` (on duty and excused), paging. A `status` of null means not recorded; `isCancelled` classes never count |
+| GET | `/students/me/attendance/history` | `offeringId`, `semesterId`, `from`, `to`, `status`, `exempt=true` (on duty and excused), paging. A `status` of null means not recorded; `isCancelled` classes never count. `requestId` and `requestStatus` show a correction request; `canRequest` says whether one can be sent |
+| GET | `/students/me/attendance/:offeringId/prediction` | `target` (1 to 100, whole; default: the course requirement). `{ attended, total, percentage, target, classesNeeded, classesCanMiss }`. `classesNeeded` is null when 100% can no longer be reached |
 | GET | `/students/me/attendance/calendar` | `month` (YYYY-MM). `{ month, classes, events }` |
 
 **Staff looking at one student** (`attendance.view`): `GET /students/:id/attendance`
@@ -321,3 +323,79 @@ present); another `departmentId` gives 403. Administrators see all, or one with 
 
 `weekly` and `monthly` are lists of `{ startDate, classes, attended, total, percentage }`, oldest first.
 Weeks start on Monday, and periods without classes are left out.
+
+## Correction requests
+
+A request is `PENDING` (faculty decide), then `APPROVED`, `REJECTED` or `ESCALATED`. Escalated requests are
+decided by the HOD of the offering's department, or by an administrator if that HOD teaches the course.
+A request escalates once: passed on by faculty, automatically after `escalateAfterDays`, or by the student
+after a rejection. `CANCELLED` means withdrawn by the student.
+
+**Students** (`student.self`), their own requests only; others give 404:
+
+| Method | Path | Body or query |
+|---|---|---|
+| GET | `/students/me/attendance-requests` | `status`, paging |
+| POST | `/students/me/attendance-requests` | `sessionId`, `requestedStatus`, `reason`. JSON, or a form with an optional `file` (PDF, JPG or PNG, 2 MB) |
+| GET | `/students/me/attendance-requests/:id` | With `history` and `can: { cancel, escalate }` |
+| GET | `/students/me/attendance-requests/:id/document` | The file, as a download |
+| POST | `/students/me/attendance-requests/:id/cancel` | |
+| POST | `/students/me/attendance-requests/:id/escalate` | `note`. Once, after a rejection |
+
+**Staff** (`requests.review`), requests of offerings they may see:
+
+| Method | Path | Body or query |
+|---|---|---|
+| GET | `/attendance-requests` | `waiting=true` (those this user should decide), `status`, `offeringId`, `q`, paging |
+| GET | `/attendance-requests/:id` | With `history` and `can: { review, escalate }` |
+| GET | `/attendance-requests/:id/document` | The file, as a download |
+| PATCH | `/attendance-requests/:id/review` | `decision` (`APPROVED` or `REJECTED`), `note` |
+| POST | `/attendance-requests/:id/escalate` | `note`. Passes a pending request on |
+
+Approval changes the record, even in a locked class, and writes the audit log, history and notification in
+the same transaction. Codes: `REQUEST_OPEN`, `REQUEST_REJECTED`, `REQUEST_TOO_LATE`, `REQUEST_CLOSED` (already
+decided), `NOT_REJECTED`, `ALREADY_ESCALATED`, `SESSION_CANCELLED`, `SEMESTER_CLOSED` (409); `NOT_REVIEWER` (403).
+
+## Notifications
+
+For every logged-in user, their own only.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/notifications` | `unread=true`, paging. `{ id, type, title, body, link, readAt, createdAt }` |
+| GET | `/notifications/unread-count` | `{ unread }` |
+| POST | `/notifications/:id/read`, `/notifications/read-all` | `{ unread }` |
+
+Types: `ATTENDANCE_SUBMITTED`, `LOW_ATTENDANCE`, `REQUEST_RECEIVED`, `REQUEST_ESCALATED`, `REQUEST_DECIDED`.
+
+## Reports
+
+Each answers `{ title, period, columns: [{ key, label, type }], rows }`, paged. With `format=csv` or
+`format=xlsx` it is a download of all rows instead (up to 50,000; `REPORT_TOO_LARGE` beyond), and the export
+is written to the audit log. Text that a spreadsheet would run as a formula gets a leading apostrophe.
+
+Filters: `academicYearId` (all its semesters), `semesterId`, `offeringId`, `from`, `to`. Without a year,
+semester or course, the current semester is used.
+
+| Method | Path | Access and extra filters |
+|---|---|---|
+| GET | `/students/me/report` | `student.self`. `view`: `summary` (by course) or `classes` |
+| GET | `/reports/student` | `reports.view`. `studentId`, `view`. Same access as `/students/:id/attendance` |
+| GET | `/reports/course` | `offeringId` (required), `from`, `to` only. Its students |
+| GET | `/reports/department` | `departmentId`. HODs and administrators. One row per course |
+| GET | `/reports/defaulters` | `departmentId`. Students below the requirement |
+| GET | `/reports/attendance-trends` | `departmentId`, `by` (`week` or `month`) |
+
+All `/reports` need `reports.view` and cover only what the user may see: faculty their courses, HODs their department.
+
+## QR attendance
+
+| Method | Path | Permission | Notes |
+|---|---|---|---|
+| POST | `/attendance/sessions/:id/qr` | `attendance.mark` | Assigned faculty. A new code: `{ url, image, expiresAt, ttlSeconds }`. The token is shown once and stored hashed |
+| DELETE | `/attendance/sessions/:id/qr` | `attendance.mark` | Stops all codes of the class |
+| GET | `/attendance/sessions/:id/qr/claims` | `attendance.mark` | `[{ studentId, rollNumber, fullName, claimedAt }]` |
+| POST | `/attendance/qr-claims` | `student.self` | `token`. The logged-in student checks in |
+
+A claim never writes attendance. Faculty review the claims and submit the class as usual. Codes (409):
+`NOT_TODAY`, `QR_EXPIRED` (also stopped or unknown), `ALREADY_CLAIMED`, `NOT_ON_ROSTER`, `ALREADY_SUBMITTED`, `SESSION_CANCELLED`.

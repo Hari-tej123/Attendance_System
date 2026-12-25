@@ -40,4 +40,10 @@ test('the demo data loads, follows the rules and can be run twice', async () => 
     for (const course of (await session.get('/students/me/attendance')).body.data) standings.add(course.standing);
   }
   for (const standing of ['GOOD', 'WARNING', 'BELOW']) expect(standings).toContain(standing);
+
+  // Correction requests in every state, and warnings.
+  const states = (await admin.get('/attendance-requests')).body.data.map((r) => r.status).sort();
+  expect(states).toEqual(['APPROVED', 'ESCALATED', 'PENDING', 'PENDING', 'REJECTED']);
+  const types = (await pool.query('SELECT DISTINCT type FROM notifications ORDER BY type')).rows.map((r) => r.type);
+  expect(types).toEqual(['LOW_ATTENDANCE', 'REQUEST_DECIDED', 'REQUEST_ESCALATED', 'REQUEST_RECEIVED']);
 }, 60000);

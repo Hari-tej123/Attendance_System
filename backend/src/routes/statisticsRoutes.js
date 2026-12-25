@@ -15,6 +15,8 @@ module.exports = function addStatisticsRoutes(router) {
   router.get(`${self}/attendance/calendar`, can(P.STUDENT_SELF), validate({ query: v.month }), c.own.month);
   router.get(`${self}/attendance/:offeringId`, can(P.STUDENT_SELF), validate({ params: v.ownCourse }), c.own.course);
 
+  router.get(`${self}/attendance/:offeringId/prediction`, can(P.STUDENT_SELF), validate({ params: v.ownCourse, query: v.target }), c.prediction);
+
   const student = '/students/:id/attendance';
   router.get(student, can(P.ATTENDANCE_VIEW), validate(byId), c.student.courses);
   router.get(`${student}/history`, can(P.ATTENDANCE_VIEW), validate({ ...byId, query: v.history }), c.student.history);

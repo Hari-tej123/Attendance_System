@@ -117,7 +117,7 @@ export function statisticsView({ param: id }) {
   const path = `/course-offerings/${id}`;
   const { region, reload } = asyncRegion(() => api.get(`${path}/statistics`), ({ data: { course: c, semester, ...trend } }) => [
     h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, `${courseCode(c)} ${c.courseName}`), h('p', { class: 'muted' }, [termName(semester), ...c.facultyNames].join(', '))),
-      h('div', { class: 'actions' }, h('a', { class: 'btn', href: `#/offerings/${id}` }, 'Classes and registrations'))),
+      h('div', { class: 'actions' }, h('a', { class: 'btn', href: `#/reports/course/${id}` }, 'Report'), h('a', { class: 'btn', href: `#/offerings/${id}` }, 'Classes and registrations'))),
     tiles([{ label: 'Attendance', value: percentText(c.percentage), note: `${c.requiredPercent}% required` },
       { label: 'Classes held', value: c.classes, note: `${c.cancelled} cancelled${c.lastClassDate ? `, last on ${formatDate(c.lastClassDate)}` : ''}` },
       { label: 'Students below required', value: c.below, bad: c.below > 0, note: `Of ${c.students}` },

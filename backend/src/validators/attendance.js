@@ -12,6 +12,11 @@ const policy = {
   defaultMark: z.enum(['PRESENT', 'ABSENT']).optional(),
   backdateLimitDays: z.coerce.number().int().min(0).max(365).optional(),
   lockAfterHours: z.coerce.number().int().min(1).max(8760).nullable().optional(),
+  minClassesForAlert: z.coerce.number().int().min(1).max(100).optional(),
+  correctionWindowDays: z.coerce.number().int().min(0).max(365).optional(),
+  escalateAfterDays: z.coerce.number().int().min(1).max(365).optional(),
+  allowDocuments: z.boolean().optional(),
+  qrTtlSeconds: z.coerce.number().int().min(15).max(900).optional(),
   statuses: z.array(z.strictObject({
     status: z.enum(['ON_DUTY', 'EXCUSED']), treatment: z.enum(['ATTENDED', 'NOT_ATTENDED', 'EXCLUDED']), isEnabled: z.boolean(),
   })).max(2).optional(),

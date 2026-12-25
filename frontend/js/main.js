@@ -8,9 +8,13 @@ import { externalView } from './views/external.js';
 import { facultyView } from './views/faculty.js';
 import { departmentView, instituteView, statisticsView, unsubmittedView } from './views/monitor.js';
 import { loginView } from './views/login.js';
+import { bell, notificationsView } from './views/notifications.js';
 import { offeringsView } from './views/offerings.js';
 import { passwordView } from './views/password.js';
 import { myCoursesView, registerView, teachingView } from './views/portal.js';
+import { scanView } from './views/qr.js';
+import { myReportView, reportsView } from './views/reports.js';
+import { myRequestsView, requestsView } from './views/requests.js';
 import { rolesView } from './views/roles.js';
 import { setupView } from './views/setup.js';
 import { homeView, myAttendanceView, studentView } from './views/student.js';
@@ -32,6 +36,9 @@ const PAGES = [
   { path: '/home', title: 'Overview', permission: 'student.self', view: homeView },
   { path: '/my-courses', title: 'My courses', permission: 'student.self', view: myCoursesView },
   { path: '/my-attendance', title: 'My attendance', permission: 'student.self', view: myAttendanceView },
+  { path: '/my-requests', title: 'Correction requests', permission: 'student.self', view: myRequestsView, inNav: hidden },
+  { path: '/my-report', title: 'Attendance report', permission: 'student.self', view: myReportView, inNav: hidden },
+  { path: '/scan', title: 'Check in', permission: 'student.self', view: scanView, inNav: hidden },
   { path: '/register', title: 'Register', permission: 'student.self', view: registerView },
   { path: '/my-timetable', title: 'Timetable', permission: 'student.self', view: myTimetableView('/students/me/timetable') },
   { path: '/classes', title: 'Take attendance', permission: 'faculty.self', view: classesView },
@@ -39,6 +46,8 @@ const PAGES = [
   { path: '/teaching-timetable', title: 'My timetable', permission: 'faculty.self', view: myTimetableView('/faculty/me/timetable') },
   { path: '/offerings', title: 'Offerings', permission: 'offerings.view', view: offeringsView, inNav: isManager },
   { path: '/sessions', title: 'Class history', permission: 'attendance.view', view: sessionsView },
+  { path: '/requests', title: 'Requests', permission: 'requests.review', view: requestsView },
+  { path: '/reports', title: 'Reports', permission: 'reports.view', view: reportsView },
   { path: '/statistics', title: 'Course attendance', permission: 'attendance.view', view: statisticsView, inNav: hidden },
   { path: '/unsubmitted', title: 'Classes without attendance', permission: 'attendance.view', view: unsubmittedView, inNav: hidden },
   { path: '/student', title: 'Student attendance', permission: 'attendance.view', view: studentView, inNav: hidden },
@@ -51,6 +60,7 @@ const PAGES = [
   { path: '/users', title: 'Users', permission: 'users.manage', view: usersView },
   { path: '/roles', title: 'Roles', permission: 'roles.manage', view: rolesView },
   { path: '/audit', title: 'Audit log', permission: 'audit.view', view: auditView },
+  { path: '/notifications', title: 'Notifications', view: notificationsView, inNav: hidden },
   { path: '/account', title: 'My account', view: accountView },
 ];
 
@@ -110,6 +120,7 @@ function render() {
     h('header', { class: 'topbar' },
       h('a', { class: 'brand', href: '#/' }, 'CampusAttend'),
       h('div', { class: 'who small' }, h('div', {}, user.fullName), h('div', { class: 'muted-role' }, user.roles.join(', '))),
+      bell(),
       h('button', { class: 'btn', type: 'button', onClick: logout }, 'Log out')),
     nav, main);
   nav.querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });

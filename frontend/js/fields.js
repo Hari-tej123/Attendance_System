@@ -20,7 +20,7 @@ function control(def, value, options) {
   }
   if (type === 'checkbox') {
     const box = h('input', { type: 'checkbox', name });
-    box.checked = value ?? false;
+    box.checked = value ?? def.initial ?? false;
     return h('div', { class: 'field' }, h('label', { class: 'check' }, box, h('span', {}, label)), hint && h('div', { class: 'hint' }, hint));
   }
   const text = def.optional ? `${label} (optional)` : label;

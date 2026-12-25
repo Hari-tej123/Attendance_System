@@ -1,10 +1,12 @@
 const { toEntities } = require('../models/rowMapper');
 const { Params, searchCondition, allOf, offeringScope } = require('./sql');
 
-// Statistics of one semester. Only submitted classes count, and each offering's policy says how a
+// Statistics of one semester, or of several: semesterId may be a list. Only submitted classes count, and each offering's policy says how a
 // status counts. `scope` limits every query; see accessService.
 
-const COUNTED = `attendance_records a JOIN attendance_sessions s ON s.id = a.session_id AND s.status = 'SUBMITTED'`;
+const inSemester = (p, semesterId) => (Array.isArray(semesterId) ? `o.semester_id = ANY(${p.add(semesterId)}::bigint[])` : `o.semester_id = ${p.add(semesterId)}`);
+const between = (p, { from, to }) => [from && `s.class_date >= ${p.add(from)}`, to && `s.class_date <= ${p.add(to)}`];
+const counted = (p, dates) => `attendance_records a JOIN attendance_sessions s ON ${allOf(['s.id = a.session_id', "s.status = 'SUBMITTED'", ...between(p, dates)])}`;
 const TREATMENT = 'attendance_policy_statuses ps ON ps.policy_id = o.policy_id AND ps.status = a.status';
 const ATTENDED = `count(*) FILTER (WHERE ps.treatment = 'ATTENDED')`;
 const TOTAL = `count(*) FILTER (WHERE ps.treatment <> 'EXCLUDED')`;
@@ -27,40 +29,41 @@ async function pageOfRows(db, ctes, { where, orderBy }, p, { page, pageSize }) {
 }
 
 /** Students registered now, one row per student and course, with counts and standing. */
-function enrolments(p, semesterId, scope, { q, offeringId } = {}) {
+function enrolments(p, semesterId, scope, { q, offeringId, studentId, ...dates } = {}) {
   // An HOD also sees the department's own students in other departments' courses.
   const visible = scope.all ? null
     : `(${offeringScope(p, scope)} OR pr.department_id = ANY(${p.add(scope.departmentIds)}::bigint[]))`;
   const where = allOf([
-    `o.semester_id = ${p.add(semesterId)}`, `r.status = 'ACTIVE'`, visible,
-    offeringId === undefined ? null : `o.id = ${p.add(offeringId)}`,
+    inSemester(p, semesterId), `r.status = 'ACTIVE'`, visible,
+    offeringId === undefined ? null : `o.id = ${p.add(offeringId)}`, studentId === undefined ? null : `r.student_id = ${p.add(studentId)}`,
     searchCondition(p, ['st.roll_number', 'u.full_name', 'c.code', 'c.name'], q),
   ]);
   return `WITH mine AS MATERIALIZED (
       SELECT r.student_id, r.offering_id, st.roll_number, u.full_name, d.code AS department_code,
-        c.code AS course_code, c.name AS course_name, o.section, o.policy_id, pol.required_percent, pol.warning_percent
+        c.code AS course_code, c.name AS course_name, o.section, o.policy_id, sem.term, y.name AS academic_year, pol.required_percent, pol.warning_percent
       FROM course_registrations r JOIN course_offerings o ON o.id = r.offering_id JOIN courses c ON c.id = o.course_id
+      JOIN semesters sem ON sem.id = o.semester_id JOIN academic_years y ON y.id = sem.academic_year_id
       JOIN attendance_policies pol ON pol.id = o.policy_id JOIN students st ON st.id = r.student_id JOIN users u ON u.id = st.user_id
       JOIN batches b ON b.id = st.batch_id JOIN programmes pr ON pr.id = b.programme_id JOIN departments d ON d.id = pr.department_id
       WHERE ${where}),
     counted AS (
       SELECT o.offering_id, o.student_id, ${ATTENDED} AS attended, ${TOTAL} AS total
-      FROM mine o JOIN ${COUNTED} ON a.offering_id = o.offering_id AND a.student_id = o.student_id
+      FROM mine o JOIN ${counted(p, dates)} ON a.offering_id = o.offering_id AND a.student_id = o.student_id
       JOIN ${TREATMENT} GROUP BY o.offering_id, o.student_id),
     sums AS (
       SELECT m.*, COALESCE(k.attended, 0) AS attended, COALESCE(k.total, 0) AS total
       FROM mine m LEFT JOIN counted k ON k.offering_id = m.offering_id AND k.student_id = m.student_id),
     rows AS (
-      SELECT student_id, offering_id, roll_number, full_name, department_code, course_code, course_name, section,
+      SELECT student_id, offering_id, roll_number, full_name, department_code, course_code, course_name, section, term, academic_year,
         required_percent, warning_percent, attended, total, ${STANDING} AS standing FROM sums)`;
 }
 
-async function listEnrolments(db, semesterId, scope, { q, offeringId, standing, page, pageSize }) {
+async function listEnrolments(db, semesterId, scope, { standing, page, pageSize, ...filter }) {
   const p = new Params();
-  const ctes = enrolments(p, semesterId, scope, { q, offeringId });
+  const ctes = enrolments(p, semesterId, scope, filter);
   const where = standing ? `standing = ${p.add(standing)}` : 'TRUE';
   // Lowest attendance first, except for one course, which reads like a class list.
-  const orderBy = offeringId !== undefined && !standing ? 'roll_number' : 'attended::numeric / NULLIF(total, 0) NULLS LAST, roll_number, course_code';
+  const orderBy = filter.offeringId !== undefined && !standing ? 'roll_number' : 'attended::numeric / NULLIF(total, 0) NULLS LAST, roll_number, course_code';
   return pageOfRows(db, ctes, { where, orderBy }, p, { page, pageSize });
 }
 
@@ -74,21 +77,22 @@ async function countBelow(db, semesterId, scope) {
 }
 
 /** One row per active offering. Course totals include students who have since withdrawn. */
-function courses(p, semesterId, scope, { q, offeringId } = {}) {
+function courses(p, semesterId, scope, { q, offeringId, ...dates } = {}) {
   const where = allOf([
-    `o.semester_id = ${p.add(semesterId)}`, `o.status = 'ACTIVE'`, offeringScope(p, scope),
+    inSemester(p, semesterId), `o.status = 'ACTIVE'`, offeringScope(p, scope),
     offeringId === undefined ? null : `o.id = ${p.add(offeringId)}`, searchCondition(p, ['c.code', 'c.name'], q),
   ]);
   return `WITH mine AS MATERIALIZED (
       SELECT o.id, o.id AS offering_id, o.department_id, d.code AS department_code, d.name AS department_name, c.code AS course_code,
-        c.name AS course_name, o.section, o.policy_id, o.finalized_at, pol.required_percent, pol.warning_percent,
+        c.name AS course_name, o.section, o.policy_id, o.finalized_at, sem.term, y.name AS academic_year, pol.required_percent, pol.warning_percent,
         ARRAY(SELECT u.full_name::text FROM faculty_assignments fa JOIN faculty f ON f.id = fa.faculty_id JOIN users u ON u.id = f.user_id
           WHERE fa.offering_id = o.id AND (fa.end_date IS NULL OR fa.end_date > CURRENT_DATE) ORDER BY u.full_name) AS faculty_names
       FROM course_offerings o JOIN courses c ON c.id = o.course_id JOIN departments d ON d.id = o.department_id
+      JOIN semesters sem ON sem.id = o.semester_id JOIN academic_years y ON y.id = sem.academic_year_id
       JOIN attendance_policies pol ON pol.id = o.policy_id WHERE ${where}),
     counted AS (
       SELECT o.id, a.student_id, ${ATTENDED} AS attended, ${TOTAL} AS total
-      FROM mine o JOIN ${COUNTED} ON a.offering_id = o.id JOIN ${TREATMENT} GROUP BY o.id, a.student_id),
+      FROM mine o JOIN ${counted(p, dates)} ON a.offering_id = o.id JOIN ${TREATMENT} GROUP BY o.id, a.student_id),
     totals AS (SELECT id, sum(attended) AS attended, sum(total) AS total FROM counted GROUP BY id),
     people AS (
       SELECT o.id, count(*) AS students,
@@ -98,9 +102,9 @@ function courses(p, semesterId, scope, { q, offeringId } = {}) {
     held AS (
       SELECT o.id, count(*) FILTER (WHERE s.status = 'SUBMITTED') AS classes, count(*) FILTER (WHERE s.status = 'CANCELLED') AS cancelled,
         max(s.class_date) FILTER (WHERE s.status = 'SUBMITTED') AS last_class_date
-      FROM mine o JOIN attendance_sessions s ON s.offering_id = o.id GROUP BY o.id),
+      FROM mine o JOIN attendance_sessions s ON ${allOf(['s.offering_id = o.id', ...between(p, dates)])} GROUP BY o.id),
     rows AS (
-      SELECT m.offering_id, m.department_id, m.department_code, m.department_name, m.course_code, m.course_name, m.section,
+      SELECT m.offering_id, m.department_id, m.department_code, m.department_name, m.course_code, m.course_name, m.section, m.term, m.academic_year,
         m.faculty_names, m.finalized_at, m.required_percent, m.warning_percent, h.last_class_date,
         COALESCE(p.students, 0) AS students, COALESCE(p.below, 0) AS below, COALESCE(h.classes, 0) AS classes,
         COALESCE(h.cancelled, 0) AS cancelled, COALESCE(t.attended, 0) AS attended, COALESCE(t.total, 0) AS total
@@ -108,22 +112,22 @@ function courses(p, semesterId, scope, { q, offeringId } = {}) {
 }
 const COURSE_ORDER = 'course_code, section, offering_id';
 
-async function listCourses(db, semesterId, scope, { q, page, pageSize }) {
+async function listCourses(db, semesterId, scope, { page, pageSize, ...filter }) {
   const p = new Params();
-  return pageOfRows(db, courses(p, semesterId, scope, { q }), { where: 'TRUE', orderBy: COURSE_ORDER }, p, { page, pageSize });
+  return pageOfRows(db, courses(p, semesterId, scope, filter), { where: 'TRUE', orderBy: COURSE_ORDER }, p, { page, pageSize });
 }
 
 /** Every course in scope, for totals. Also finds one course: pass offeringId. */
-async function allCourses(db, semesterId, scope, { offeringId } = {}) {
+async function allCourses(db, semesterId, scope, filter = {}) {
   const p = new Params();
-  return toEntities((await db.query(`${courses(p, semesterId, scope, { offeringId })} SELECT * FROM rows ORDER BY ${COURSE_ORDER}`, p.values)).rows);
+  return toEntities((await db.query(`${courses(p, semesterId, scope, filter)} SELECT * FROM rows ORDER BY ${COURSE_ORDER}`, p.values)).rows);
 }
 
 /** Attendance by week (from Monday) and by month. Returns [{ week, month, classes, attended, total }], one of week or month set. */
-async function trend(db, semesterId, scope, { offeringId, studentId } = {}) {
+async function trend(db, semesterId, scope, { offeringId, studentId, ...dates } = {}) {
   const p = new Params();
   const where = allOf([
-    `o.semester_id = ${p.add(semesterId)}`, `o.status = 'ACTIVE'`, offeringScope(p, scope),
+    inSemester(p, semesterId), ...between(p, dates), `o.status = 'ACTIVE'`, offeringScope(p, scope),
     offeringId === undefined ? null : `o.id = ${p.add(offeringId)}`, studentId === undefined ? null : `a.student_id = ${p.add(studentId)}`,
   ]);
   return toEntities((await db.query(
@@ -226,7 +230,7 @@ async function listFaculty(db, semesterId, scope, days, { q, page, pageSize }) {
 
 // ---- One student, class by class
 
-/** Submitted and cancelled classes a student was registered for, or has a record in. */
+/** Submitted and cancelled classes a student was registered for, or has a record in, with any correction request. */
 async function listHistory(db, studentId, scope, { offeringId, semesterId, from, to, statuses, page, pageSize }) {
   const p = new Params();
   const student = p.add(studentId);
@@ -235,15 +239,19 @@ async function listHistory(db, studentId, scope, { offeringId, semesterId, from,
     `s.offering_id IN (SELECT offering_id FROM course_registrations WHERE student_id = ${student})`, `s.status <> 'OPEN'`,
     `(a.id IS NOT NULL OR EXISTS (SELECT 1 FROM course_registrations r WHERE r.offering_id = s.offering_id AND r.student_id = ${student}
       AND r.status IN ('ACTIVE','WITHDRAWN') AND r.effective_from <= s.class_date AND (r.effective_to IS NULL OR r.effective_to > s.class_date)))`,
-    offeringScope(p, scope), when('s.offering_id =', offeringId), when('o.semester_id =', semesterId), when('s.class_date >=', from),
-    when('s.class_date <=', to), statuses ? `s.status = 'SUBMITTED' AND a.status = ANY(${p.add(statuses)}::text[])` : null,
+    offeringScope(p, scope), when('s.offering_id =', offeringId), semesterId === undefined ? null : inSemester(p, semesterId),
+    ...between(p, { from, to }), statuses ? `s.status = 'SUBMITTED' AND a.status = ANY(${p.add(statuses)}::text[])` : null,
   ]);
   const ctes = `WITH rows AS (
     SELECT s.id AS session_id, s.offering_id, s.class_date, to_char(s.start_time, 'HH24:MI') AS start_time, to_char(s.end_time, 'HH24:MI') AS end_time,
       s.topic, ct.name AS class_type, c.code AS course_code, c.name AS course_name, o.section, a.status, ps.treatment,
-      s.status = 'CANCELLED' AS is_cancelled
+      s.status = 'CANCELLED' AS is_cancelled, req.id AS request_id, req.status AS request_status,
+      s.status = 'SUBMITTED' AND a.id IS NOT NULL AND req.id IS NULL AND sem.status <> 'CLOSED'
+        AND now() <= s.submitted_at + make_interval(days => pol.correction_window_days::int) AS can_request
     FROM attendance_sessions s JOIN course_offerings o ON o.id = s.offering_id JOIN courses c ON c.id = o.course_id
-    JOIN class_types ct ON ct.id = s.class_type_id LEFT JOIN attendance_records a ON a.session_id = s.id AND a.student_id = ${student}
+    JOIN class_types ct ON ct.id = s.class_type_id JOIN semesters sem ON sem.id = o.semester_id
+    JOIN attendance_policies pol ON pol.id = o.policy_id LEFT JOIN attendance_records a ON a.session_id = s.id AND a.student_id = ${student}
+    LEFT JOIN LATERAL (SELECT q.id, q.status FROM attendance_requests q WHERE q.record_id = a.id AND q.status <> 'CANCELLED' ORDER BY q.id DESC LIMIT 1) req ON true
     LEFT JOIN ${TREATMENT} WHERE ${where})`;
   return pageOfRows(db, ctes, { where: 'TRUE', orderBy: 'class_date DESC, start_time DESC, session_id DESC' }, p, { page, pageSize });
 }

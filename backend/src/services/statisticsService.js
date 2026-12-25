@@ -5,7 +5,7 @@ const students = require('../repositories/studentRepository');
 const timetable = require('../repositories/timetableRepository');
 const { scopeOf, ensureDepartment } = require('./accessService');
 const attendanceService = require('./attendanceService');
-const { percentageOf } = require('./calculationService');
+const { percentageOf, predict } = require('./calculationService');
 const { classDaysUntil, dayRules } = require('./classDays');
 const facultyService = require('./facultyService');
 const studentService = require('./studentService');
@@ -189,6 +189,13 @@ async function studentCourse(ctx, studentId, offeringId) {
   return { course, ...trendOf(await statistics.trend(pool, course.semesterId, scope, { offeringId, studentId: student.id })) };
 }
 
+/** What a student needs for a target, by default the requirement of the course. */
+async function studentPrediction(ctx, offeringId, { target }) {
+  const { course } = await studentCourse(ctx, 'me', offeringId);
+  const { attended, total, percentage, requiredPercent } = course;
+  return { offeringId, attended, total, percentage, target: target ?? requiredPercent, ...predict(attended, total, target ?? requiredPercent) };
+}
+
 const EXEMPT = ['ON_DUTY', 'EXCUSED'];
 async function studentHistory(ctx, studentId, { exempt, status, ...filter }) {
   const { student, scope } = await studentFor(ctx, studentId);
@@ -227,5 +234,6 @@ async function studentOverview(ctx, { semesterId }) {
 
 module.exports = {
   departmentOverview, departmentCourses, departmentStudents, departmentDefaulters, departmentFaculty, instituteOverview, facultyOverview,
-  courseStatistics, courseStudents, listUnsubmitted, studentCourses, studentCourse, studentHistory, studentMonth, studentOverview,
+  courseStatistics, courseStudents, listUnsubmitted, studentCourses, studentCourse, studentPrediction, studentHistory, studentMonth, studentOverview,
+  semesterOf, departmentScope, studentFor,
 };

@@ -30,14 +30,16 @@ async function createAdmin({ email, fullName }) {
 
 /**
  * How far demo data was loaded: 'none', 'people' (departments and staff only), 'partial' (the
- * academic step stopped half-way), 'academics' (everything but attendance) or 'complete'. Also returns the demo administrator's context.
+ * academic step stopped half-way), 'academics' (everything but attendance), 'attendance'
+ * (everything but correction requests) or 'complete'. Also returns the demo administrator's context.
  */
 async function demoState(adminEmail) {
   const admin = await users.findCredentialsByEmail(pool, adminEmail);
   if (!admin) return { state: 'none' };
   const ctx = { user: { id: admin.id, instituteId: admin.instituteId, roles: [ROLES.ADMIN] } };
   const seen = await auditLog.listActions(pool, admin.instituteId);
-  if (seen.includes('DEMO_ATTENDANCE_SEEDED')) return { state: 'complete', ctx };
+  if (seen.includes('DEMO_REQUESTS_SEEDED')) return { state: 'complete', ctx };
+  if (seen.includes('DEMO_ATTENDANCE_SEEDED')) return { state: 'attendance', ctx };
   if (seen.includes('DEMO_SEEDED')) return { state: 'academics', ctx };
   return { state: seen.includes('ACADEMIC_YEAR_CREATED') ? 'partial' : 'people', ctx };
 }

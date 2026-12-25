@@ -102,6 +102,9 @@ const findRecord = async (db, instituteId, id) => toEntity((await db.query(
   `SELECT a.id, a.session_id, a.student_id, a.status FROM attendance_records a
    JOIN students st ON st.id = a.student_id WHERE st.institute_id = $1 AND a.id = $2`, [instituteId, id])).rows[0]);
 
+const findRecordOf = async (db, sessionId, studentId) => toEntity((await db.query(
+  'SELECT id, session_id, student_id, status FROM attendance_records WHERE session_id = $1 AND student_id = $2', [sessionId, studentId])).rows[0]);
+
 const updateRecord = (db, id, { status, markedBy }) => db.query(
   'UPDATE attendance_records SET status = $2, marked_by = $3 WHERE id = $1', [id, status, markedBy]);
 
@@ -161,5 +164,5 @@ async function countsForStudent(db, studentId, scope) {
 
 module.exports = {
   list, findById, lock, findOverlap, create, listRoster, listStudents, createRecords, markSubmitted, cancel, setLocked,
-  unlock, findRecord, updateRecord, listSlotsFor, findSlot, countsForStudent,
+  unlock, findRecord, findRecordOf, updateRecord, listSlotsFor, findSlot, countsForStudent,
 };

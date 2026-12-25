@@ -3,7 +3,8 @@ const policies = require('../repositories/policyRepository');
 const audit = require('./auditService');
 const { badRequest, conflict, notFound } = require('../utils/errors');
 
-const FIELDS = ['name', 'isDefault', 'isActive', 'requiredPercent', 'warningPercent', 'defaultMark', 'backdateLimitDays', 'lockAfterHours', 'statuses'];
+const FIELDS = ['name', 'isDefault', 'isActive', 'requiredPercent', 'warningPercent', 'defaultMark', 'backdateLimitDays', 'lockAfterHours',
+  'minClassesForAlert', 'correctionWindowDays', 'escalateAfterDays', 'allowDocuments', 'qrTtlSeconds', 'statuses'];
 const pick = (policy) => Object.fromEntries(FIELDS.map((f) => [f, policy[f]]));
 // PRESENT and ABSENT always count as attended and not attended.
 const FIXED = [

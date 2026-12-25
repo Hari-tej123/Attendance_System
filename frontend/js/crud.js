@@ -4,8 +4,13 @@ import { buildFields, readFields } from './fields.js';
 
 /** Search box and menus above a list. Changing one goes back to page 1. */
 export function filterBar(filters, definitions, onChange) {
-  return h('div', { class: 'filters' }, definitions.map(({ name, label, options, search, all = 'All' }) => {
+  return h('div', { class: 'filters' }, definitions.map(({ name, label, options, search, type, all = 'All' }) => {
     let node;
+    if (type === 'date') {
+      node = input(name, { type, value: filters[name] || null });
+      node.addEventListener('change', () => { filters[name] = node.value; onChange(); });
+      return field(label, node);
+    }
     if (search) {
       node = input(name, { type: 'search', placeholder: search, value: filters[name] });
       let timer;

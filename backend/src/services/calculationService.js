@@ -14,4 +14,18 @@ function summarise(attended, total, { requiredPercent, warningPercent }) {
   return { attended, total, percentage: percentageOf(attended, total), standing };
 }
 
-module.exports = { summarise, percentageOf };
+/**
+ * How far a student is from a target of P percent (a whole number from 1 to 100), in whole classes.
+ *   classesNeeded   consecutive classes to attend to reach it; null if it can no longer be reached
+ *   classesCanMiss  classes in a row that can be missed while staying at it
+ */
+function predict(attended, total, target) {
+  const lead = 100 * attended - target * total;
+  if (target === 100) return { classesNeeded: attended === total ? 0 : null, classesCanMiss: 0 };
+  return {
+    classesNeeded: lead >= 0 ? 0 : Math.ceil(-lead / (100 - target)),
+    classesCanMiss: lead <= 0 ? 0 : Math.floor(lead / target),
+  };
+}
+
+module.exports = { summarise, percentageOf, predict };

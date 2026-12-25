@@ -55,13 +55,13 @@ async function seedAttendance(ctx) {
     if (existing && existing.status !== 'OPEN') return;
     const { id } = existing ?? await attendanceService.create(ctx, { offeringId: slot.offeringId, slotId: slot.id, classDate: date });
     if (number === 9) {
-      await attendanceService.cancel(ctx, id, { reason: 'Demo: faculty on leave' });
+      await attendanceService.cancel(ctx, id, { reason: 'Demo: faculty on leave' }, { notify: false });
       return;
     }
     const roster = (await attendanceService.listStudents(ctx, id)).filter((s) => s.onRoster);
     await attendanceService.submit(ctx, id, {
       records: roster.map((s) => ({ studentId: s.studentId, status: markFor(s.studentId, id) })), topic: `Demo topic ${number}`,
-    });
+    }, { notify: false });
     added += 1;
     if (date < lockBefore) await attendanceService.lock(ctx, id);
   }

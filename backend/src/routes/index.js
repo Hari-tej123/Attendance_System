@@ -1,6 +1,7 @@
 const express = require('express');
 const addAcademicRoutes = require('./academicRoutes');
 const addAttendanceRoutes = require('./attendanceRoutes');
+const addRequestRoutes = require('./requestRoutes');
 const addStatisticsRoutes = require('./statisticsRoutes');
 const admin = require('../controllers/adminController');
 const auth = require('../controllers/authController');
@@ -68,6 +69,7 @@ module.exports = function createApiRouter() {
   router.get('/audit-logs/actions', requirePermission(P.AUDIT_VIEW), admin.listAuditActions);
   // Before the academic routes, so /students/me/attendance is not read as a student id.
   addAttendanceRoutes(router);
+  addRequestRoutes(router);
   addStatisticsRoutes(router);
   addAcademicRoutes(router);
   return router;

@@ -3,6 +3,8 @@ const { toEntity, toEntities } = require('../models/rowMapper');
 const COLUMNS = {
   name: 'name', isActive: 'is_active', requiredPercent: 'required_percent', warningPercent: 'warning_percent',
   defaultMark: 'default_mark', backdateLimitDays: 'backdate_limit_days', lockAfterHours: 'lock_after_hours',
+  minClassesForAlert: 'min_classes_for_alert', correctionWindowDays: 'correction_window_days', escalateAfterDays: 'escalate_after_days',
+  allowDocuments: 'allow_documents', qrTtlSeconds: 'qr_ttl_seconds',
 };
 const SELECT = `SELECT p.id, p.is_default, ${Object.values(COLUMNS).map((c) => `p.${c}`).join(', ')},
   (SELECT count(*) FROM course_offerings o WHERE o.policy_id = p.id) AS offering_count,

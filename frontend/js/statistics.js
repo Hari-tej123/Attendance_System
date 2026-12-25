@@ -39,9 +39,10 @@ export function markBadge(r) {
   return [badge(ATTENDANCE[r.status], { ATTENDED: 'good', NOT_ATTENDED: 'bad' }[r.treatment]), r.treatment === 'EXCLUDED' && h('div', { class: 'muted small' }, 'Not counted')];
 }
 
-export const historyColumns = (withCourse = true) => [
+/** action adds a column, for example to ask for a correction. */
+export const historyColumns = (withCourse = true, action = null) => [
   { label: 'Class', cell: (r) => [`${formatDate(r.classDate)}, ${r.startTime}`, h('div', { class: 'muted small' }, r.topic ?? r.classType)] },
   withCourse && { label: 'Course', cell: (r) => [courseCode(r), h('div', { class: 'muted small' }, r.courseName)] },
-  { label: 'Attendance', cell: markBadge },
+  { label: 'Attendance', cell: markBadge }, action,
 ].filter(Boolean);
 export const historyTable = (rows, empty) => table('Classes', historyColumns(), rows, empty);

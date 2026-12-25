@@ -79,6 +79,8 @@ test('every dashboard request answers within the limit', async () => {
     [teacher, '/attendance/unsubmitted?mine=true'],
     [student, '/students/me/dashboard'], [student, '/students/me/attendance'], [student, `/students/me/attendance/${own}`],
     [student, '/students/me/attendance/history'], [student, `/students/me/attendance/calendar?month=${month}`],
+    [admin, '/reports/department'], [admin, '/reports/defaulters'], [admin, '/reports/attendance-trends'], [admin, '/reports/defaulters?format=xlsx'],
+    [hod, '/reports/defaulters'], [teacher, `/reports/course?offeringId=${offeringId}`], [student, '/students/me/report?view=classes'],
   ];
   const slow = [];
   const report = [];

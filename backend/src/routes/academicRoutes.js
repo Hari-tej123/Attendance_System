@@ -1,7 +1,7 @@
 const express = require('express');
 const c = require('../controllers/academicController');
 const { requirePermission: can } = require('../middleware/auth');
-const upload = require('../middleware/upload');
+const { requiredFile: upload } = require('../middleware/upload');
 const validate = require('../middleware/validate');
 const { PERMISSIONS: P } = require('../models/constants');
 const v = require('../validators/academic');

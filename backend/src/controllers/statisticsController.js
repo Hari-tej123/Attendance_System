@@ -31,6 +31,7 @@ module.exports = {
   courseStudents: sendPageFor((ctx, { params, query }) => statistics.courseStudents(ctx, params.id, query)),
   unsubmitted: sendPage(statistics.listUnsubmitted),
   studentOverview: send((ctx, { query }) => statistics.studentOverview(ctx, query)),
+  prediction: send((ctx, { params, query }) => statistics.studentPrediction(ctx, params.offeringId, query)),
   own: studentPages(() => 'me'),
   student: studentPages((params) => params.id),
 };

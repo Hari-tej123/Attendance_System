@@ -79,6 +79,11 @@ const SECTIONS = {
       { name: 'excused', label: 'Excused', type: 'select', options: TREATMENTS, initial: 'EXCLUDED' },
       { name: 'backdateLimitDays', label: 'Faculty can go back (days)', type: 'number', initial: 7 },
       { name: 'lockAfterHours', label: 'Locks after submission (hours)', type: 'number', optional: true, initial: 168, hint: '168 hours is 7 days. Leave empty to never lock automatically.' },
+      { name: 'minClassesForAlert', label: 'Warn students after (classes)', type: 'number', initial: 5, hint: 'No warning is sent before this many classes count.' },
+      { name: 'correctionWindowDays', label: 'Students can ask for a correction (days)', type: 'number', initial: 7 },
+      { name: 'escalateAfterDays', label: 'Undecided requests go to the HOD after (days)', type: 'number', initial: 3 },
+      { name: 'allowDocuments', label: 'Students can attach a document to a request', type: 'checkbox', initial: true },
+      { name: 'qrTtlSeconds', label: 'QR codes expire after (seconds)', type: 'number', initial: 60, hint: 'From 15 to 900. The code on screen renews itself.' },
       { name: 'isDefault', label: 'Use for new offerings', type: 'checkbox' }, isActive],
     fromRecord(p) {
       const treatment = (status) => { const s = p.statuses.find((x) => x.status === status); return s.isEnabled ? s.treatment : `OFF_${s.treatment}`; };

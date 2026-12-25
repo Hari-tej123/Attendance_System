@@ -1,3 +1,5 @@
+import { api } from './api.js';
+
 /** Builds an element. Text is always set as text, never parsed as HTML. */
 export function h(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -23,6 +25,8 @@ export const formatDateTime = (iso) => (iso ? dateTime.format(new Date(iso)) : '
 const dateOnly = new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeZone: 'UTC' });
 /** A class date (YYYY-MM-DD), which has no time zone. */
 export const formatDate = (date) => (date ? dateOnly.format(new Date(`${date}T00:00:00Z`)) : '');
+
+export const textarea = (name, props = {}) => h('textarea', { name, rows: 3, ...props });
 
 export const badge = (text, kind = '') => h('span', { class: `badge ${kind}` }, text);
 
@@ -99,13 +103,21 @@ function showErrors(node, alert, err) {
 export const button = (text, onClick, { kind = '', label } = {}) =>
   h('button', { class: `btn ${kind}`, type: 'button', 'aria-label': label, onClick }, text);
 
+/** A button that saves a file from the server. */
+export const downloadButton = (text, path, props) => button(text, async (event) => {
+  const target = event.currentTarget;
+  target.disabled = true;
+  try { await api.download(typeof path === 'function' ? path() : path); } catch (err) { toast(err.message); }
+  target.disabled = false;
+}, props);
+
 /** Opens a modal dialog. build(close) returns its contents. */
-export function openDialog(title, build) {
+export function openDialog(title, build, { wide = false, onClose } = {}) {
   const heading = h('h2', { id: `d${++nextId}` }, title);
-  const dialog = h('dialog', { 'aria-labelledby': heading.id });
+  const dialog = h('dialog', { 'aria-labelledby': heading.id, class: wide ? 'wide' : null });
   const close = () => dialog.close();
   dialog.append(heading, ...[build(close)].flat());
-  dialog.addEventListener('close', () => dialog.remove());
+  dialog.addEventListener('close', () => { dialog.remove(); onClose?.(); });
   document.body.append(dialog);
   dialog.showModal();
 }

@@ -29,7 +29,7 @@ Run from `backend/` unless noted.
 | `npm run create-admin` | Create the first admin |
 | `npm run seed` | Fake demo data; refuses to run in production |
 | `npm test` | Full suite; needs `docker compose up -d --wait db-test` |
-| `npm run perf` | Times every dashboard on 1.3 million records in the test database (about 35 s) |
+| `npm run perf` | Times every dashboard and report on 1.3 million records in the test database (about 45 s) |
 | `npm run lint` | ESLint |
 
 ## Conventions
@@ -67,4 +67,6 @@ Run from `backend/` unless noted.
 - Tests clone a migrated template database per Jest worker, so test files run in parallel.
 - A new permission needs a migration, a constant in `backend/src/models/constants.js` and a role grant.
 - A new table with `updated_at` needs its own `trg_updated_at` trigger.
+- Scheduled jobs (`backend/src/jobs`) start in `server.js`, never in `createApp`, and must be safe to run twice.
+- Every record change goes through `saveRecord` in attendanceService, which writes the audit entry.
 - Port 3000 on the developer's machine belongs to another project; use 3080.

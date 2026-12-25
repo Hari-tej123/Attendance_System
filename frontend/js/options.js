@@ -11,6 +11,8 @@ const active = { active: true };
 export const departmentOptions = async () => (await loadAll('/departments', active)).map((d) => [d.id, `${d.code} – ${d.name}`]);
 export const programmeOptions = async () => (await loadAll('/programmes', active)).map((p) => [p.id, `${p.departmentCode} ${p.code} – ${p.name}`]);
 export const batchOptions = async () => (await loadAll('/batches', active)).map((b) => [b.id, `${b.name} (${b.departmentCode} ${b.programmeCode})`]);
+export const yearOptions = async () => (await loadAll('/academic-years')).map((y) => [y.id, y.name]);
+export const offeringOptions = async () => (await loadAll('/course-offerings')).map((o) => [o.id, `${o.courseCode}${o.section ? ` (${o.section})` : ''} ${o.courseName}, ${termName(o)}`]);
 export const semesterOptions = async () => (await loadAll('/semesters')).map((s) => [s.id, termName(s)]);
 export const openSemesterOptions = async () => (await loadAll('/semesters')).filter((s) => s.status !== 'CLOSED').map((s) => [s.id, termName(s)]);
 export const courseOptions = async () => (await loadAll('/courses', active)).map((c) => [c.id, `${c.code} – ${c.name}`]);

@@ -1,6 +1,6 @@
 # CampusAttend: build plan
 
-Status: **phases 1 to 4 complete, phase 4 awaiting review. Phase 5 not started.**
+Status: **phases 1 to 5 complete, phase 5 awaiting review. Phase 6 not started.**
 
 IDs refer to [srs.md](srs.md): FR (functional), BR (business rule), NFR (non-functional). "Dec"
 marks a project decision that is not in the SRS. A phase is complete only when its tasks are
@@ -73,15 +73,15 @@ ticked, the full test suite passes, this file is updated and the work is committ
 
 ## Phase 5: Advanced
 
-- [ ] 5.1 Correction requests: submit, attach a document, review, history. FR-074, FR-075, FR-076, FR-078
-- [ ] 5.2 Escalation to the HOD, manual and automatic. FR-073, FR-077
-- [ ] 5.3 Approval updates the record and audit log in one transaction. FR-079, FR-080
-- [ ] 5.4 In-app notifications, optional email, scheduled jobs. FR-081, FR-082, FR-083, FR-084, FR-085
-- [ ] 5.5 Prediction: classes needed and classes that can be missed. FR-061, FR-062
-- [ ] 5.6 Student, course, department and defaulter reports with filters. FR-063, FR-067, FR-072, FR-086, FR-087, FR-088, FR-090, FR-092
-- [ ] 5.7 CSV and Excel export, safe against spreadsheet formula injection. FR-091
-- [ ] 5.8 QR attendance: short-lived tokens, claims, faculty review. FR-093, FR-094, FR-095, FR-096, FR-097, FR-098
-- [ ] 5.9 Tests: request flow and authorisation, 25/40 at 75% needs 20, P = 100, percentage after an approved correction, QR expiry and duplicate scans
+- [x] 5.1 Correction requests: submit, attach a document, review, history. FR-074, FR-075, FR-076, FR-078
+- [x] 5.2 Escalation to the HOD, manual and automatic. FR-073, FR-077
+- [x] 5.3 Approval updates the record and audit log in one transaction. FR-079, FR-080
+- [x] 5.4 In-app notifications, optional email, scheduled jobs. FR-081, FR-082, FR-083, FR-084, FR-085
+- [x] 5.5 Prediction: classes needed and classes that can be missed. FR-061, FR-062
+- [x] 5.6 Student, course, department and defaulter reports with filters. FR-063, FR-067, FR-072, FR-086, FR-087, FR-088, FR-090, FR-092
+- [x] 5.7 CSV and Excel export, safe against spreadsheet formula injection. FR-091
+- [x] 5.8 QR attendance: short-lived tokens, claims, faculty review. FR-093, FR-094, FR-095, FR-096, FR-097, FR-098
+- [x] 5.9 Tests: request flow and authorisation, 25/40 at 75% needs 20, P = 100, percentage after an approved correction, QR expiry and duplicate scans
 
 ## Phase 6: Hardening
 
@@ -104,7 +104,7 @@ from phase 1 onwards.
 | 2 | `/programmes`, `/batches`, `/academic-years`, `/semesters`, `/semesters/:id/calendar`, `/students`, `/faculty`, `/hod-assignments`, `PATCH /course-offerings/:id`, `/course-offerings/:id/faculty`, `/course-offerings/:id/eligibility-rules`, `POST /students/promote`, `/calendar-events/:id`, `GET /students/me/available-offerings`, `POST /students/me/registrations` (and `/:id/drop`), `GET /students/me/external-courses`, `POST /registrations/bulk`, `POST /registrations/:id/decision`, `/students/import`, `/faculty/import`, `/external-courses`, `/external-enrolments`, `/classrooms`, `/class-types`, `/timetables` (with slots, publish; conflicts come with each timetable) |
 | 3 | `/attendance-policies`, `GET /attendance/sessions`, `GET /attendance/sessions/:id/roster`, `POST /attendance/sessions/:id/cancel`, `/lock`, `/unlock`, `POST /attendance/sessions/:id/missing-records`, `GET /faculty/me/classes` (a day's classes) |
 | 4 | `GET /admin/dashboard`, `/faculty/me/dashboard`, `/students/me/dashboard`, `/course-offerings/:id/statistics`, `/course-offerings/:id/students`, `/attendance/unsubmitted`, `/students/me/attendance/history`, `/students/me/attendance/calendar`, `/students/:id/attendance` (with `/history`, `/calendar`, `/:offeringId`) for staff |
-| 5 | `POST /attendance-requests/:id/escalate`, `/cancel`, `GET /attendance-requests/:id/document`, `/notifications` (list, read, read-all), `GET /students/me/attendance/:offeringId/prediction`, `GET /reports/defaulters`, `?format=csv` or `xlsx` on every report, `/attendance/sessions/:id/qr`, `POST /attendance/qr-claims` |
+| 5 | `/students/me/attendance-requests` (list, `/:id`, `/document`, `/cancel`, `/escalate`), `POST /attendance-requests/:id/escalate`, `GET /attendance-requests/:id/document`, `/notifications` (list, unread-count, read, read-all), `GET /students/me/attendance/:offeringId/prediction`, `GET /students/me/report`, `GET /reports/defaulters`, `?format=csv` or `xlsx` on every report, `/attendance/sessions/:id/qr` (with `/claims`), `POST /attendance/qr-claims` |
 
 ## Dependencies for approval
 
@@ -171,6 +171,11 @@ Applied unless you object.
 - **Below required, for an HOD,** counts the department's courses and its own students in any course.
 - **Classes without attendance** are timetabled classes that have ended with nothing recorded, and opened classes never submitted. A cancelled class is not one of them. They count for the faculty member the timetable names, or else for everyone assigned on that date.
 - **Submissions** count for whoever submitted; a class an administrator submits counts for no faculty member.
+- **Correction requests:** one open request per class. A withdrawn request can be sent again; a rejected one can only be escalated, once, within the correction period. Approval also works on a locked class. Administrators can decide any request.
+- **Low attendance** is notified when a student drops below the warning level and again below the requirement, once per drop, after a minimum number of classes. It is checked after every change and once a night.
+- **Email** is optional and off until `SMTP_URL` is set. Low attendance and correction requests are emailed; notices of submitted attendance stay in the app.
+- **Reports** list students registered now, like the student lists. Every downloaded file is noted in the audit log.
+- **QR codes** work only on the day of the class. A scan fills in the marking screen; attendance is saved only when faculty submit it. Sharing a photo of a code within its lifetime cannot be prevented, so faculty should check the scans.
 - **Login** is by institute email. There is no email password reset; an admin issues a temporary password.
 - **Login rate limit** is by account and IP address, with a much higher limit per IP address, since a campus shares one.
 - **Documents** are PDF, JPG or PNG up to 2 MB, stored in PostgreSQL so they are backed up with everything else.

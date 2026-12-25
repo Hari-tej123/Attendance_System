@@ -61,4 +61,32 @@ async function readRows(buffer, { required, optional = [], maxRows }) {
   return rows;
 }
 
-module.exports = { readRows };
+// ---- Writing
+
+/** Spreadsheets run text that starts like a formula, so such text gets a leading apostrophe. */
+const safeText = (value) => (typeof value === 'string' && /^[=+\-@\t\r\n]/.test(value) ? `'${value}` : value);
+const csvCell = (value) => {
+  const text = String(safeText(value) ?? '');
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+};
+
+/** rows: arrays of texts and numbers. The mark at the start tells Excel that this is UTF-8. */
+const writeCsv = (header, rows) => Buffer.from(`\ufeff${[header, ...rows].map((r) => r.map(csvCell).join(',')).join('\r\n')}\r\n`);
+
+/** about: [name, value] pairs for a second sheet, so the first one stays a plain table. */
+async function writeExcel(header, rows, about) {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('Report', { views: [{ state: 'frozen', ySplit: 1 }] });
+  sheet.addRow(header).font = { bold: true };
+  rows.forEach((r) => sheet.addRow(r.map(safeText)));
+  sheet.columns.forEach((column, i) => {
+    column.width = Math.min(50, 2 + rows.slice(0, 200).reduce((n, r) => Math.max(n, String(r[i] ?? '').length), header[i].length));
+  });
+  const notes = workbook.addWorksheet('About');
+  about.forEach((r) => notes.addRow(r.map(safeText)));
+  notes.getColumn(1).width = 20;
+  notes.getColumn(2).width = 60;
+  return Buffer.from(await workbook.xlsx.writeBuffer());
+}
+
+module.exports = { readRows, writeCsv, writeExcel };

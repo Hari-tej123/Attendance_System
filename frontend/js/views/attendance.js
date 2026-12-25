@@ -5,6 +5,7 @@ import {
   pageHead, reasonDialog, select, table, toast,
 } from '../dom.js';
 import { ATTENDANCE, semesterOptions } from '../options.js';
+import { showCode } from './qr.js';
 
 const STATUS = { OPEN: ['Not submitted', ''], SUBMITTED: ['Submitted', 'good'], CANCELLED: ['Cancelled', 'bad'] };
 const indiaToday = () => new Date(Date.now() + 330 * 60000).toISOString().slice(0, 10);
@@ -117,11 +118,15 @@ export function sessionsView({ param }) {
 
 function sessionPage(id) {
   const path = `/attendance/sessions/${id}`;
-  const { region, reload } = asyncRegion(() => Promise.all([api.get(path), api.get(`${path}/roster`)]), ([{ data: session }, { data: students }]) => [
+  const { region, reload } = asyncRegion(async () => {
+    const [{ data: session }, { data: students }] = await Promise.all([api.get(path), api.get(`${path}/roster`)]);
+    const scans = session.can.submit ? (await api.get(`${path}/qr/claims`)).data : [];
+    return { session, students, scans };
+  }, ({ session, students, scans }) => [
     h('div', { class: 'page-head' }, h('div', {}, h('h1', {}, `${courseName(session)} ${session.courseName}`),
       h('p', { class: 'muted' }, `${formatDate(session.classDate)}, ${session.startTime} – ${session.endTime}, ${session.classType}`, session.topic && `: ${session.topic}`)),
     h('div', { class: 'actions' }, sessionActions(session))),
-    ...(session.can.submit ? marking(session, students) : review(session, students)),
+    ...(session.can.submit ? marking(session, students, scans) : review(session, students)),
   ]);
 
   const act = (name, body) => api.post(`${path}/${name}`, body).then(reload);
@@ -134,7 +139,7 @@ function sessionPage(id) {
     ];
   }
 
-  function marking(session, students) {
+  function marking(session, students, scans) {
     if (!students.length) return [h('p', { class: 'state' }, 'No students were registered on this date.')];
     // Marks survive a reload of the page, for example when a phone drops the tab.
     const key = `marks-${id}`;
@@ -171,11 +176,29 @@ function sessionPage(id) {
       const label = h('span', { class: 'mark' });
       const row = h('li', {},
         h('button', { type: 'button', class: 'toggle', onClick: () => set(s.studentId, marks.get(s.studentId) === 'PRESENT' ? 'ABSENT' : 'PRESENT') },
-          h('span', { class: 'person' }, h('strong', {}, s.rollNumber), ` ${s.fullName}`), label),
+          h('span', { class: 'person' }, h('strong', {}, s.rollNumber), ` ${s.fullName} `, h('span', { class: 'badge scan', hidden: true }, 'Scanned')), label),
         others.length > 0 && h('button', { type: 'button', class: 'more', 'aria-label': `Other statuses for ${s.fullName}`, onClick: () => openDialog(`${s.rollNumber} ${s.fullName}`, (close) =>
           h('div', { class: 'choices' }, session.statuses.map((status) => button(ATTENDANCE[status], () => { set(s.studentId, status); close(); })))) }, '⋯'));
       rows.set(s.studentId, { row, label });
       return row;
+    }));
+
+    // Scans fill in the marks; nothing is saved until the class is submitted. On duty and excused stay.
+    const scanned = new Set(scans.map((s) => s.studentId));
+    const fill = button('', () => {
+      for (const [studentId, status] of marks) if (['PRESENT', 'ABSENT'].includes(status)) marks.set(studentId, scanned.has(studentId) ? 'PRESENT' : 'ABSENT');
+      base = 'ABSENT';
+      draw();
+      toast('Marks filled in from the scans. Check them, then submit.');
+    });
+    function drawScans() {
+      fill.hidden = !scanned.size;
+      fill.textContent = `Fill in from ${scanned.size} ${scanned.size === 1 ? 'scan' : 'scans'}`;
+      for (const [studentId, { row }] of rows) row.querySelector('.scan').hidden = !scanned.has(studentId);
+    }
+    const qr = session.classDate === indiaToday() && button('Show QR code', () => showCode(path, students.length, (claims) => {
+      claims.forEach((s) => scanned.add(s.studentId));
+      drawScans();
     }));
 
     const send = button('Submit', async () => {
@@ -193,8 +216,9 @@ function sessionPage(id) {
       }
     }, { kind: 'primary' });
     draw();
+    drawScans();
     return [
-      h('div', { class: 'defaults' }, defaults, h('span', { class: 'muted small' }, 'Tap a student to switch between present and absent.')),
+      h('div', { class: 'defaults' }, defaults, qr, fill, h('span', { class: 'muted small' }, 'Tap a student to switch between present and absent.')),
       list, h('div', { class: 'submitbar' }, count, send),
     ];
   }

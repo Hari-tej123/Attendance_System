@@ -5,11 +5,13 @@ const attendance = require('../repositories/attendanceRepository');
 const offerings = require('../repositories/offeringRepository');
 const policies = require('../repositories/policyRepository');
 const { scopeOf } = require('./accessService');
+const alerts = require('./alertService');
 const audit = require('./auditService');
 const { summarise } = require('./calculationService');
 const { dayRules } = require('./classDays');
 const { ensureReference } = require('./crudService');
 const facultyService = require('./facultyService');
+const notifications = require('./notificationService');
 const studentService = require('./studentService');
 const { badRequest, conflict, forbidden, notFound } = require('../utils/errors');
 const { today, addDays } = require('../utils/dates');
@@ -153,9 +155,9 @@ const listRecords = async (ctx, id) => (await listStudents(ctx, id)).filter((s) 
  * Runs a change with the offering's registrations and the session locked, in that order. The
  * session is read again after the lock, so of two people at once the second sees the first's change.
  */
-async function change(ctx, id, fn) {
+async function change(ctx, id, fn, { checkAlerts = true } = {}) {
+  const { offeringId } = await getVisible(ctx, id);
   await withTransaction(async (client) => {
-    const { offeringId } = await getVisible(ctx, id, client);
     await ensureCanMark(client, ctx, offeringId);
     await offerings.lockShared(client, offeringId);
     await attendance.lock(client, id);
@@ -165,6 +167,7 @@ async function change(ctx, id, fn) {
     const offering = await offerings.findById(client, ctx.user.instituteId, offeringId);
     await fn(client, session, await getPolicy(client, ctx, offering));
   });
+  if (checkAlerts) await alerts.checkSafely(offeringId);
   return get(ctx, id);
 }
 
@@ -179,8 +182,10 @@ function ensureAllowed(policy, statuses) {
   if (refused) throw invalid('status', `${refused} is not used by this course's attendance policy`);
 }
 
+// notify: false is for the demo data, which adds weeks of classes at once.
+
 /** Saves everyone at once. The students sent must be exactly the roster of the class date. */
-const submit = (ctx, id, { records, topic }) => change(ctx, id, async (client, session, policy) => {
+const submit = (ctx, id, { records, topic }, { notify = true } = {}) => change(ctx, id, async (client, session, policy) => {
   if (session.status !== S.OPEN) throw conflict('ALREADY_SUBMITTED', `Attendance was already submitted by ${session.submittedByName}.`);
   verifyDate(ctx, policy, session.classDate);
   ensureAllowed(policy, records.map((r) => r.status));
@@ -202,7 +207,17 @@ const submit = (ctx, id, { records, topic }) => change(ctx, id, async (client, s
     action: 'ATTENDANCE_SUBMITTED', entityType: 'attendance_session', entityId: id,
     oldValue: { status: S.OPEN }, newValue: { status: S.SUBMITTED, students: records.length, counts },
   });
-});
+  if (notify) await notifications.attendanceSubmitted(client, session, records);
+}, { checkAlerts: notify });
+
+/** Every changed record goes through here: the change and its audit entry are saved together. */
+async function saveRecord(client, ctx, { id, sessionId, studentId, status: oldStatus }, { status, reason }) {
+  await attendance.updateRecord(client, id, { status, markedBy: ctx.user.id });
+  await audit.record(client, ctx, {
+    action: 'ATTENDANCE_RECORD_UPDATED', entityType: 'attendance_record', entityId: id, reason,
+    oldValue: { sessionId, studentId, status: oldStatus }, newValue: { sessionId, studentId, status },
+  });
+}
 
 async function updateRecord(ctx, recordId, { status, reason }) {
   const found = await attendance.findRecord(pool, ctx.user.instituteId, recordId);
@@ -212,14 +227,21 @@ async function updateRecord(ctx, recordId, { status, reason }) {
     ensureAllowed(policy, [status]);
     const before = await attendance.findRecord(client, ctx.user.instituteId, recordId);
     if (before.status === status) throw conflict('NO_CHANGE', 'The student already has this status.');
-    await attendance.updateRecord(client, recordId, { status, markedBy: ctx.user.id });
-    const { sessionId, studentId } = before;
-    await audit.record(client, ctx, {
-      action: 'ATTENDANCE_RECORD_UPDATED', entityType: 'attendance_record', entityId: recordId, reason,
-      oldValue: { sessionId, studentId, status: before.status }, newValue: { sessionId, studentId, status },
-    });
+    await saveRecord(client, ctx, before, { status, reason });
   });
   return attendance.findRecord(pool, ctx.user.instituteId, recordId);
+}
+
+/**
+ * The change behind an approved request, in the caller's transaction. Unlike an edit it also applies
+ * to a locked class. Returns false if the record already has the status.
+ */
+async function applyCorrection(client, ctx, { recordId, status, policy, reason }) {
+  ensureAllowed(policy, [status]);
+  const before = await attendance.findRecord(client, ctx.user.instituteId, recordId);
+  if (before.status === status) return false;
+  await saveRecord(client, ctx, before, { status, reason });
+  return true;
 }
 
 /** For a student added to the course after the class was submitted: never automatic, always with a reason. */
@@ -239,14 +261,14 @@ const addMissing = (ctx, id, { studentId, status, reason }) => change(ctx, id, a
 });
 
 /** Records already saved are kept, but a cancelled class never counts. */
-const cancel = (ctx, id, { reason }) => change(ctx, id, async (client, session) => {
+const cancel = (ctx, id, { reason }, { notify = true } = {}) => change(ctx, id, async (client, session) => {
   if (session.status === S.SUBMITTED) ensureEditable(session);
   await attendance.cancel(client, id, { userId: ctx.user.id, reason });
   await audit.record(client, ctx, {
     action: 'SESSION_CANCELLED', entityType: 'attendance_session', entityId: id, reason,
     oldValue: { status: session.status }, newValue: { status: S.CANCELLED },
   });
-});
+}, { checkAlerts: notify });
 
 const lock = (ctx, id) => change(ctx, id, async (client, session) => {
   ensureEditable(session);
@@ -254,7 +276,7 @@ const lock = (ctx, id) => change(ctx, id, async (client, session) => {
   await audit.record(client, ctx, {
     action: 'SESSION_LOCKED', entityType: 'attendance_session', entityId: id, oldValue: { locked: false }, newValue: { locked: true },
   });
-});
+}, { checkAlerts: false });
 
 const unlock = (ctx, id, { reason }) => change(ctx, id, async (client, session, policy) => {
   if (session.status !== S.SUBMITTED || !session.isLocked) throw conflict('NOT_LOCKED', 'This class is not locked.');
@@ -262,7 +284,7 @@ const unlock = (ctx, id, { reason }) => change(ctx, id, async (client, session, 
   await audit.record(client, ctx, {
     action: 'SESSION_UNLOCKED', entityType: 'attendance_session', entityId: id, reason, oldValue: { locked: true }, newValue: { locked: false },
   });
-});
+}, { checkAlerts: false });
 
 /** Each of a student's courses within the scope, counted by that offering's own policy. */
 async function listCourses(student, scope) {
@@ -273,5 +295,6 @@ async function listCourses(student, scope) {
 const listOwn = async (ctx) => listCourses(await studentService.ownProfile(ctx), { all: true });
 
 module.exports = {
-  listDay, create, list, get, listStudents, listRecords, submit, updateRecord, addMissing, cancel, lock, unlock, listOwn, listCourses,
+  listDay, create, list, get, listStudents, listRecords, submit, updateRecord, addMissing, cancel, lock, unlock, listOwn, listCourses, applyCorrection,
+  ensureAllowed, ensureCanMark, getVisible, getPolicy,
 };
