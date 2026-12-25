@@ -283,7 +283,7 @@ function offeringPage(user, id) {
     h('div', { class: 'page-head' }, h('h2', {}, 'Registrations'), canRegister && h('div', { class: 'actions' },
       button('Register a student', registerOne), button('Register eligible students', bulkRegister, { kind: 'primary' }))),
     registrations.card,
-    h('div', { class: 'page-head' }, h('h2', {}, 'Classes'), user.permissions.includes('attendance.mark') && button('Record a class', () => addClass({ offeringId: id }))),
+    h('div', { class: 'page-head' }, h('h2', {}, 'Classes'), h('a', { href: `#/statistics/${id}` }, 'Attendance statistics'), user.permissions.includes('attendance.mark') && button('Record a class', () => addClass({ offeringId: id }))),
     classes.card,
   ];
 }

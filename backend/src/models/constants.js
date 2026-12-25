@@ -28,6 +28,8 @@ const PERMISSIONS = Object.freeze({
   ATTENDANCE_VIEW: 'attendance.view',
   ATTENDANCE_MARK: 'attendance.mark',
   ATTENDANCE_UNLOCK: 'attendance.unlock',
+  DEPARTMENTS_MONITOR: 'departments.monitor',
+  INSTITUTE_MONITOR: 'institute.monitor',
 });
 
 // Administrators always keep these, so the institute can never lock itself out.

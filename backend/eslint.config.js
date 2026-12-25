@@ -12,7 +12,7 @@ module.exports = [
   },
   {
     files: ['**/tests/**/*.js'],
-    languageOptions: { globals: names('describe test expect beforeAll beforeEach afterAll afterEach jest') },
+    languageOptions: { globals: names('performance describe test expect beforeAll beforeEach afterAll afterEach jest') },
   },
   {
     files: ['**/frontend/**/*.js'],

@@ -4,7 +4,7 @@ import { buildFields, readFields } from './fields.js';
 
 /** Search box and menus above a list. Changing one goes back to page 1. */
 export function filterBar(filters, definitions, onChange) {
-  return h('div', { class: 'filters' }, definitions.map(({ name, label, options, search }) => {
+  return h('div', { class: 'filters' }, definitions.map(({ name, label, options, search, all = 'All' }) => {
     let node;
     if (search) {
       node = input(name, { type: 'search', placeholder: search, value: filters[name] });
@@ -14,7 +14,7 @@ export function filterBar(filters, definitions, onChange) {
         timer = setTimeout(() => { filters[name] = node.value.trim(); onChange(); }, 300);
       });
     } else {
-      node = select(name, [['', 'All'], ...(Array.isArray(options) ? options : [])], filters[name] ?? '');
+      node = select(name, [['', all], ...(Array.isArray(options) ? options : [])], filters[name] ?? '');
       if (typeof options === 'function') {
         // The list works without the menu, so a failure here only leaves it at "All".
         options().then((items) => {

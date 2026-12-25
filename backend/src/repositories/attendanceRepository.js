@@ -130,7 +130,11 @@ const findSlot = async (db, slotId, offeringId, date) => toEntity((await db.quer
  * A student's counted classes per offering. Only submitted sessions count, and the policy says
  * how each status counts. not_recorded: classes held while registered, but without a record.
  */
-const countsForStudent = async (db, studentId) => toEntities((await db.query(
+async function countsForStudent(db, studentId, scope) {
+  const p = new Params();
+  p.add(studentId);
+  const visible = allOf([offeringScope(p, scope)]);
+  return toEntities((await db.query(
   `WITH mine AS (
      SELECT offering_id, bool_or(status = 'ACTIVE') AS is_registered FROM course_registrations
      WHERE student_id = $1 AND status IN ('ACTIVE','WITHDRAWN') GROUP BY offering_id),
@@ -142,7 +146,7 @@ const countsForStudent = async (db, studentId) => toEntities((await db.query(
      JOIN attendance_policy_statuses ps ON ps.policy_id = o.policy_id AND ps.status = a.status
      WHERE a.student_id = $1 GROUP BY a.offering_id)
    SELECT m.offering_id, m.is_registered, c.code AS course_code, c.name AS course_name, o.section, o.semester_id,
-     sem.term, y.name AS academic_year, pol.required_percent, pol.warning_percent,
+     o.department_id, sem.term, y.name AS academic_year, pol.required_percent, pol.warning_percent,
      COALESCE(k.attended, 0) AS attended, COALESCE(k.total, 0) AS total, COALESCE(k.excluded, 0) AS excluded,
      (SELECT count(*) FROM attendance_sessions s JOIN course_registrations r ON r.offering_id = s.offering_id
         AND r.student_id = $1 AND r.status IN ('ACTIVE','WITHDRAWN') AND r.effective_from <= s.class_date
@@ -152,7 +156,8 @@ const countsForStudent = async (db, studentId) => toEntities((await db.query(
    FROM mine m JOIN course_offerings o ON o.id = m.offering_id JOIN courses c ON c.id = o.course_id
    JOIN semesters sem ON sem.id = o.semester_id JOIN academic_years y ON y.id = sem.academic_year_id
    JOIN attendance_policies pol ON pol.id = o.policy_id LEFT JOIN counted k ON k.offering_id = m.offering_id
-   ORDER BY sem.start_date DESC, c.code`, [studentId])).rows);
+   WHERE ${visible} ORDER BY sem.start_date DESC, c.code`, p.values)).rows);
+}
 
 module.exports = {
   list, findById, lock, findOverlap, create, listRoster, listStudents, createRecords, markSubmitted, cancel, setLocked,

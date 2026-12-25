@@ -29,6 +29,7 @@ Run from `backend/` unless noted.
 | `npm run create-admin` | Create the first admin |
 | `npm run seed` | Fake demo data; refuses to run in production |
 | `npm test` | Full suite; needs `docker compose up -d --wait db-test` |
+| `npm run perf` | Times every dashboard on 1.3 million records in the test database (about 35 s) |
 | `npm run lint` | ESLint |
 
 ## Conventions

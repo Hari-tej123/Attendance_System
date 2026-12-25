@@ -14,7 +14,8 @@
     "create-admin": "node scripts/create-admin.js",
     "seed": "node scripts/seed.js",
     "test": "jest",
-    "lint": "cd .. && node backend/node_modules/eslint/bin/eslint.js -c backend/eslint.config.js backend frontend"
+    "lint": "cd .. && node backend/node_modules/eslint/bin/eslint.js -c backend/eslint.config.js backend frontend",
+    "perf": "jest --testMatch \"<rootDir>/tests/perf/*.perf.js\""
   },
   "jest": {
     "testEnvironment": "node",

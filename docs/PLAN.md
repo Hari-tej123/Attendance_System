@@ -1,6 +1,6 @@
 # CampusAttend: build plan
 
-Status: **phases 1 to 3 complete, phase 3 awaiting review. Phase 4 not started.**
+Status: **phases 1 to 4 complete, phase 4 awaiting review. Phase 5 not started.**
 
 IDs refer to [srs.md](srs.md): FR (functional), BR (business rule), NFR (non-functional). "Dec"
 marks a project decision that is not in the SRS. A phase is complete only when its tasks are
@@ -64,12 +64,12 @@ ticked, the full test suite passes, this file is updated and the work is committ
 
 ## Phase 4: Dashboards
 
-- [ ] 4.1 Student: overview, course detail, date-wise history, calendar, warnings, approved exemptions. FR-056, FR-058, FR-059, FR-060, NFR-021, NFR-023, NFR-029
-- [ ] 4.2 Faculty: assigned courses, statistics, students below threshold, sessions. FR-064, FR-065, FR-066, NFR-030
-- [ ] 4.3 HOD: department overview, courses, students below threshold, faculty submission statistics. FR-068, FR-069, FR-070, FR-071, NFR-031
-- [ ] 4.4 Admin: institute overview, unsubmitted classes, set-up gaps. NFR-021
-- [ ] 4.5 Weekly and monthly trends. FR-089
-- [ ] 4.6 Tests: SRS 13.5 in full, HOD access to own students in other departments' courses, query plans on large data. NFR-001, NFR-019, NFR-032
+- [x] 4.1 Student: overview, course detail, date-wise history, calendar, warnings, approved exemptions. FR-056, FR-058, FR-059, FR-060, NFR-021, NFR-023, NFR-029
+- [x] 4.2 Faculty: assigned courses, statistics, students below threshold, sessions. FR-064, FR-065, FR-066, NFR-030
+- [x] 4.3 HOD: department overview, courses, students below threshold, faculty submission statistics. FR-068, FR-069, FR-070, FR-071, NFR-031
+- [x] 4.4 Admin: institute overview, unsubmitted classes, set-up gaps. NFR-021
+- [x] 4.5 Weekly and monthly trends. FR-089
+- [x] 4.6 Tests: SRS 13.5 in full, HOD access to own students in other departments' courses, query plans on large data. NFR-001, NFR-019, NFR-032
 
 ## Phase 5: Advanced
 
@@ -103,7 +103,7 @@ from phase 1 onwards.
 | 1 | `POST /auth/change-password`, `GET /auth/csrf`, `/departments`, `/users` (with status, roles, reset-password), `GET /roles`, `PATCH /roles/:id/permissions`, `GET /audit-logs`, `GET /audit-logs/actions`, `GET /health` |
 | 2 | `/programmes`, `/batches`, `/academic-years`, `/semesters`, `/semesters/:id/calendar`, `/students`, `/faculty`, `/hod-assignments`, `PATCH /course-offerings/:id`, `/course-offerings/:id/faculty`, `/course-offerings/:id/eligibility-rules`, `POST /students/promote`, `/calendar-events/:id`, `GET /students/me/available-offerings`, `POST /students/me/registrations` (and `/:id/drop`), `GET /students/me/external-courses`, `POST /registrations/bulk`, `POST /registrations/:id/decision`, `/students/import`, `/faculty/import`, `/external-courses`, `/external-enrolments`, `/classrooms`, `/class-types`, `/timetables` (with slots, publish; conflicts come with each timetable) |
 | 3 | `/attendance-policies`, `GET /attendance/sessions`, `GET /attendance/sessions/:id/roster`, `POST /attendance/sessions/:id/cancel`, `/lock`, `/unlock`, `POST /attendance/sessions/:id/missing-records`, `GET /faculty/me/classes` (a day's classes) |
-| 4 | `GET /faculty/me/courses/:offeringId/statistics`, `GET /admin/dashboard` |
+| 4 | `GET /admin/dashboard`, `/faculty/me/dashboard`, `/students/me/dashboard`, `/course-offerings/:id/statistics`, `/course-offerings/:id/students`, `/attendance/unsubmitted`, `/students/me/attendance/history`, `/students/me/attendance/calendar`, `/students/:id/attendance` (with `/history`, `/calendar`, `/:offeringId`) for staff |
 | 5 | `POST /attendance-requests/:id/escalate`, `/cancel`, `GET /attendance-requests/:id/document`, `/notifications` (list, read, read-all), `GET /students/me/attendance/:offeringId/prediction`, `GET /reports/defaulters`, `?format=csv` or `xlsx` on every report, `/attendance/sessions/:id/qr`, `POST /attendance/qr-claims` |
 
 ## Dependencies for approval
@@ -167,6 +167,10 @@ Applied unless you object.
 - **Who can mark:** faculty assigned to the offering today, for any class within the back-date limit, so a new teacher can fill in a class their predecessor missed. Administrators can mark any class. HODs can only view, unless they teach it.
 - **Unlocking** restarts the automatic lock period. A cancelled class cannot be restored; record it again instead.
 - **Exam periods** are treated like holidays: a class needs confirmation.
+- **Course and department percentages** include classes attended by students who later withdrew. Student lists and counts of students below the requirement include only students registered now.
+- **Below required, for an HOD,** counts the department's courses and its own students in any course.
+- **Classes without attendance** are timetabled classes that have ended with nothing recorded, and opened classes never submitted. A cancelled class is not one of them. They count for the faculty member the timetable names, or else for everyone assigned on that date.
+- **Submissions** count for whoever submitted; a class an administrator submits counts for no faculty member.
 - **Login** is by institute email. There is no email password reset; an admin issues a temporary password.
 - **Login rate limit** is by account and IP address, with a much higher limit per IP address, since a campus shares one.
 - **Documents** are PDF, JPG or PNG up to 2 MB, stored in PostgreSQL so they are backed up with everything else.

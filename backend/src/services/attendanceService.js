@@ -7,13 +7,13 @@ const policies = require('../repositories/policyRepository');
 const { scopeOf } = require('./accessService');
 const audit = require('./auditService');
 const { summarise } = require('./calculationService');
+const { dayRules } = require('./classDays');
 const { ensureReference } = require('./crudService');
 const facultyService = require('./facultyService');
 const studentService = require('./studentService');
 const { badRequest, conflict, forbidden, notFound } = require('../utils/errors');
 const { today, addDays } = require('../utils/dates');
 
-const DAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const invalid = (field, message) => badRequest('VALIDATION_ERROR', message, [{ field, message }]);
 const isAdmin = (ctx) => ctx.user.roles.includes(ROLES.ADMIN);
 
@@ -30,18 +30,7 @@ async function ensureCanMark(client, ctx, offeringId) {
 
 // ---- Which days have classes
 
-/** An extra working day wins over a holiday, and may run another weekday's timetable. */
-async function describeDay(client, semester, date) {
-  const events = await calendar.listOn(client, semester.id, date);
-  const event = (type) => events.find((e) => e.eventType === type);
-  const actual = new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
-  const extra = event('WORKING_DAY');
-  if (extra) return { isClassDay: true, weekday: extra.followsWeekday ?? actual, notice: extra.title };
-  const off = event('HOLIDAY') ?? event('EXAM_PERIOD');
-  if (off) return { isClassDay: false, weekday: actual, notice: off.title };
-  if (!semester.workingWeekdays.includes(actual)) return { isClassDay: false, weekday: actual, notice: `${DAYS[actual]} is not a working day` };
-  return { isClassDay: true, weekday: actual, notice: null };
-}
+const describeDay = async (client, semester, date) => dayRules(semester, date, await calendar.listOn(client, semester.id, date));
 
 /** A faculty member's day: scheduled classes with their session, and any extra classes. */
 async function listDay(ctx, { date = today() }) {
@@ -275,13 +264,14 @@ const unlock = (ctx, id, { reason }) => change(ctx, id, async (client, session, 
   });
 });
 
-/** Each of the student's courses, counted by that offering's own policy. */
-async function listOwn(ctx) {
-  const student = await studentService.ownProfile(ctx);
-  return (await attendance.countsForStudent(pool, student.id))
+/** Each of a student's courses within the scope, counted by that offering's own policy. */
+async function listCourses(student, scope) {
+  return (await attendance.countsForStudent(pool, student.id, scope))
     .map(({ attended, total, ...course }) => ({ ...course, ...summarise(attended, total, course) }));
 }
 
+const listOwn = async (ctx) => listCourses(await studentService.ownProfile(ctx), { all: true });
+
 module.exports = {
-  listDay, create, list, get, listStudents, listRecords, submit, updateRecord, addMissing, cancel, lock, unlock, listOwn,
+  listDay, create, list, get, listStudents, listRecords, submit, updateRecord, addMissing, cancel, lock, unlock, listOwn, listCourses,
 };

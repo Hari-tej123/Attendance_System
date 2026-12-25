@@ -1,6 +1,6 @@
 # CampusAttend API
 
-Base URL: `/api/v1`. JSON in and out. Covers phases 1 to 3; each phase adds its endpoints here.
+Base URL: `/api/v1`. JSON in and out. Covers phases 1 to 4; each phase adds its endpoints here.
 
 ## Conventions
 
@@ -273,3 +273,51 @@ Fields: `name`, `requiredPercent`, `warningPercent`, `defaultMark` (`PRESENT` or
 `ON_DUTY` and `EXCUSED` count (`treatment`: `ATTENDED`, `NOT_ATTENDED`, `EXCLUDED`; `isEnabled`). An edit
 recalculates open semesters at once. `POLICY_IN_USE`: a closed semester uses it, so its calculation
 is fixed. `DEFAULT_POLICY`: there is always exactly one active default.
+
+## Dashboards and statistics
+
+All are for one semester: `semesterId`, or the current one if left out. `semester` is null when the
+institute has none. Only submitted classes count, by each offering's policy. Percentages are cut to
+two decimals and null when nothing counts. Lists are paged.
+
+**Students** (`student.self`), always the student's own data:
+
+| Method | Path | Query and result |
+|---|---|---|
+| GET | `/students/me/dashboard` | `semesterId`\*. `{ semester, courses, today: { notice, classes }, recent }` |
+| GET | `/students/me/attendance/:offeringId` | `{ course, weekly, monthly }` |
+| GET | `/students/me/attendance/history` | `offeringId`, `semesterId`, `from`, `to`, `status`, `exempt=true` (on duty and excused), paging. A `status` of null means not recorded; `isCancelled` classes never count |
+| GET | `/students/me/attendance/calendar` | `month` (YYYY-MM). `{ month, classes, events }` |
+
+**Staff looking at one student** (`attendance.view`): `GET /students/:id/attendance`
+(`{ student, courses }`), `/students/:id/attendance/:offeringId`, `/history` and `/calendar`, as above.
+Administrators see every course; HODs every course of their own department's students; otherwise only
+courses the user oversees or teaches. A student with none gives 404.
+
+**Courses** (`attendance.view`, limited to offerings the user may see; others give 404):
+
+| Method | Path | Query and result |
+|---|---|---|
+| GET | `/faculty/me/dashboard` | `semesterId`\*. `{ semester, totals, courses }`. Permission `faculty.self` |
+| GET | `/course-offerings/:id/statistics` | `{ semester, course, weekly, monthly }` |
+| GET | `/course-offerings/:id/students` | `q`, `standing`, paging |
+| GET | `/attendance/unsubmitted` | `semesterId`, `departmentId`, `offeringId`, `mine=true`, paging. Classes that ended without attendance; `sessionId` is set if the class was opened, `needsAdmin` if it is past the back-date limit |
+
+**Departments** (`departments.monitor`). HODs see the departments they head (`NOT_HOD` if none at
+present); another `departmentId` gives 403. Administrators see all, or one with `departmentId`.
+
+| Method | Path | Query and result |
+|---|---|---|
+| GET | `/hod/dashboard` | `{ semester, totals, below: { enrolments, students }, weekly, monthly }` |
+| GET | `/hod/courses` | `q`, paging |
+| GET | `/hod/attendance` | `q`, `standing`, paging. One row per student and course, lowest first, including the department's own students in other departments' courses |
+| GET | `/hod/defaulters` | `q`, paging. The same, below the requirement only |
+| GET | `/hod/faculty-reports` | `q`, paging. `submitted`, `late` (after the day of class), `unsubmitted`, `lastSubmittedAt` |
+
+**Institute** (`institute.monitor`): `GET /admin/dashboard` returns `people`, `totals`, `below`,
+`departments`, `weekly`, `monthly` and `gaps`: `{ code, count, examples }` with
+`DEPARTMENT_WITHOUT_HOD`, `OFFERING_WITHOUT_FACULTY`, `OFFERING_WITHOUT_STUDENTS`,
+`OFFERING_WITH_REQUESTS`, `OFFERING_NOT_FINALIZED` or `OFFERING_NOT_SCHEDULED`.
+
+`weekly` and `monthly` are lists of `{ startDate, classes, attended, total, percentage }`, oldest first.
+Weeks start on Monday, and periods without classes are left out.

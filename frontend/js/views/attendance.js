@@ -13,7 +13,7 @@ const courseName = (s) => `${s.courseCode}${s.section ? ` (${s.section})` : ''}`
 const openSession = (id) => { window.location.hash = `#/sessions/${id}`; };
 
 /** Creates the class and opens it. A holiday asks first; a class that already exists is just opened. */
-async function startClass(body) {
+export async function startClass(body) {
   try {
     openSession((await api.post('/attendance/sessions', body)).data.id);
   } catch (err) {
@@ -82,11 +82,15 @@ export function classesView({ param }) {
       c.session?.status === 'SUBMITTED' && h('p', {}, badge('Submitted', 'good'), ` ${c.session.attendedCount} of ${c.session.recordCount} attended`),
       action(c)))) : h('p', { class: 'state' }, 'You have no classes on this day.')]);
   reload();
+  const waiting = asyncRegion(() => api.get('/attendance/unsubmitted?mine=true&pageSize=1'), ({ meta }) => (meta.total > 0
+    ? h('p', { class: 'alert soft' }, h('a', { href: '#/unsubmitted/mine' }, meta.total === 1 ? '1 earlier class has no attendance yet' : `${meta.total} earlier classes have no attendance yet`)) : ''));
+  waiting.region.append('');
+  waiting.reload();
   return [
     pageHead('Take attendance', button('Record a class', () => addClass({ date: isFuture ? indiaToday() : date }))),
     h('div', { class: 'daybar' }, button('‹', () => go(shift(date, -1)), { label: 'Previous day' }), picker,
       button('›', () => go(shift(date, 1)), { label: 'Next day' }), date !== indiaToday() && button('Today', () => go(indiaToday()))),
-    region,
+    waiting.region, region,
   ];
 }
 

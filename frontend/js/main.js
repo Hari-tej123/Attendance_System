@@ -6,12 +6,14 @@ import { classesView, sessionsView } from './views/attendance.js';
 import { coursesView } from './views/courses.js';
 import { externalView } from './views/external.js';
 import { facultyView } from './views/faculty.js';
+import { departmentView, instituteView, statisticsView, unsubmittedView } from './views/monitor.js';
 import { loginView } from './views/login.js';
 import { offeringsView } from './views/offerings.js';
 import { passwordView } from './views/password.js';
 import { myCoursesView, registerView, teachingView } from './views/portal.js';
 import { rolesView } from './views/roles.js';
 import { setupView } from './views/setup.js';
+import { homeView, myAttendanceView, studentView } from './views/student.js';
 import { studentsView } from './views/students.js';
 import { myTimetableView, timetablesView } from './views/timetables.js';
 import { usersView } from './views/users.js';
@@ -22,8 +24,14 @@ let user = null;
 const isManager = () => user.roles.includes('ADMIN') || user.roles.includes('HOD');
 
 // inNav hides pages that a role can open but reaches another way.
+const hidden = () => false;
+// The first page a user may open is their landing page.
 const PAGES = [
+  { path: '/institute', title: 'Overview', permission: 'institute.monitor', view: instituteView },
+  { path: '/department', title: 'Department', permission: 'departments.monitor', view: departmentView },
+  { path: '/home', title: 'Overview', permission: 'student.self', view: homeView },
   { path: '/my-courses', title: 'My courses', permission: 'student.self', view: myCoursesView },
+  { path: '/my-attendance', title: 'My attendance', permission: 'student.self', view: myAttendanceView },
   { path: '/register', title: 'Register', permission: 'student.self', view: registerView },
   { path: '/my-timetable', title: 'Timetable', permission: 'student.self', view: myTimetableView('/students/me/timetable') },
   { path: '/classes', title: 'Take attendance', permission: 'faculty.self', view: classesView },
@@ -31,6 +39,9 @@ const PAGES = [
   { path: '/teaching-timetable', title: 'My timetable', permission: 'faculty.self', view: myTimetableView('/faculty/me/timetable') },
   { path: '/offerings', title: 'Offerings', permission: 'offerings.view', view: offeringsView, inNav: isManager },
   { path: '/sessions', title: 'Class history', permission: 'attendance.view', view: sessionsView },
+  { path: '/statistics', title: 'Course attendance', permission: 'attendance.view', view: statisticsView, inNav: hidden },
+  { path: '/unsubmitted', title: 'Classes without attendance', permission: 'attendance.view', view: unsubmittedView, inNav: hidden },
+  { path: '/student', title: 'Student attendance', permission: 'attendance.view', view: studentView, inNav: hidden },
   { path: '/students', title: 'Students', permission: 'students.view', view: studentsView },
   { path: '/faculty', title: 'Faculty', permission: 'faculty.view', view: facultyView },
   { path: '/courses', title: 'Courses', permission: 'courses.view', view: coursesView, inNav: isManager },

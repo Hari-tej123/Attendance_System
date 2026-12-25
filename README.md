@@ -2,8 +2,9 @@
 
 Attendance management for NITs, built around individual course registrations. The specification is
 in [docs/srs.md](docs/srs.md) and progress is in [docs/PLAN.md](docs/PLAN.md). Phases 1
-to 3 of 6 are built: logins, roles and the audit log; academic management, from students and courses
-to registration and timetables; and attendance. Dashboards come in phase 4.
+to 4 of 6 are built: logins, roles and the audit log; academic management, from students and courses
+to registration and timetables; attendance; and dashboards for students, faculty, HODs and
+administrators. Correction requests, notifications, prediction and exports come in phase 5.
 
 ## Run it
 
@@ -60,6 +61,7 @@ Needs Node.js 24 or later. Install packages with `npm ci` in `backend/`, copy
 | `npm run dev` | Run with automatic restart, using the Docker database |
 | `npm run migrate` | Apply new migrations |
 | `npm test` | Full test suite; first run `docker compose up -d --wait db-test` |
+| `npm run perf` | Time every dashboard on 1.3 million records in the test database |
 | `npm run lint` | Check code style |
 
 The API is described in [docs/API.md](docs/API.md) and the database in [docs/SCHEMA.md](docs/SCHEMA.md).

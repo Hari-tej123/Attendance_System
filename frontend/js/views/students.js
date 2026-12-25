@@ -43,7 +43,7 @@ export function studentsView({ user }) {
       { name: 'batchId', label: 'Batch', options: batchOptions },
       { name: 'semesterNo', label: 'Semester', options: Array.from({ length: 10 }, (_, i) => [i + 1, String(i + 1)]) }].filter(Boolean),
     columns: [
-      { label: 'Student', cell: (s) => [s.fullName, h('div', { class: 'muted small' }, s.rollNumber)] },
+      { label: 'Student', cell: (s) => [h('a', { href: `#/student/${s.id}` }, s.fullName), h('div', { class: 'muted small' }, s.rollNumber)] },
       { label: 'Batch', cell: (s) => [s.batchName, h('div', { class: 'muted small' }, `${s.departmentCode} ${s.programmeCode}`)] },
       { label: 'Semester', cell: (s) => `${s.currentSemesterNo}${s.section ? `, section ${s.section}` : ''}` },
       { label: 'Status', cell: (s) => (s.status === 'ACTIVE' ? badge('Active', 'good') : badge('Inactive', 'bad')) },
