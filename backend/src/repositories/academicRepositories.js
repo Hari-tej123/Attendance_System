@@ -1,3 +1,4 @@
+const { toEntities } = require('../models/rowMapper');
 const createCrudRepository = require('./crudRepository');
 
 const programmes = createCrudRepository({
@@ -56,6 +57,16 @@ semesters.hasRegistrations = async (db, id) => (await db.query(
   `SELECT 1 FROM course_registrations r JOIN course_offerings o ON o.id = r.offering_id
    WHERE o.semester_id = $1 AND r.status = 'ACTIVE' LIMIT 1`, [id])).rowCount > 0;
 
+semesters.hasSessionsOutside = async (db, id, startDate, endDate) => (await db.query(
+  `SELECT 1 FROM attendance_sessions s JOIN course_offerings o ON o.id = s.offering_id
+   WHERE o.semester_id = $1 AND s.status <> 'CANCELLED' AND s.class_date NOT BETWEEN $2 AND $3 LIMIT 1`,
+  [id, startDate, endDate])).rowCount > 0;
+
+/** Semesters whose dates include the given one. */
+semesters.listOn = async (db, instituteId, date) => toEntities((await db.query(
+  `SELECT s.* FROM semesters s JOIN academic_years y ON y.id = s.academic_year_id
+   WHERE y.institute_id = $1 AND $2 BETWEEN s.start_date AND s.end_date ORDER BY s.id`, [instituteId, date])).rows);
+
 const calendar = createCrudRepository({
   table: 'academic_calendar',
   from: 'academic_calendar t JOIN semesters s ON s.id = t.semester_id JOIN academic_years y ON y.id = s.academic_year_id',
@@ -68,6 +79,9 @@ const calendar = createCrudRepository({
   filters: { semesterId: 't.semester_id' },
   orderBy: 't.start_date, t.id',
 });
+calendar.listOn = async (db, semesterId, date) => toEntities((await db.query(
+  'SELECT * FROM academic_calendar WHERE semester_id = $1 AND $2 BETWEEN start_date AND end_date ORDER BY id',
+  [semesterId, date])).rows);
 calendar.remove = (db, id) => db.query('DELETE FROM academic_calendar WHERE id = $1', [id]);
 
 const classrooms = createCrudRepository({

@@ -1,9 +1,10 @@
-import { loadAll } from './api.js';
+import { api, loadAll } from './api.js';
 
 export const CATEGORIES = [['CORE', 'Core'], ['OPEN_ELECTIVE', 'Open elective'], ['PROFESSIONAL_ELECTIVE', 'Professional elective'],
   ['MINOR', 'Minor'], ['HONORS', 'Honors'], ['NPTEL', 'NPTEL'], ['OTHER', 'Other']];
 export const categoryName = (code) => CATEGORIES.find(([c]) => c === code)?.[1] ?? code;
 export const termName = ({ term, academicYear }) => `${term === 'ODD' ? 'Odd' : 'Even'} ${academicYear}`;
+export const ATTENDANCE = { PRESENT: 'Present', ABSENT: 'Absent', ON_DUTY: 'On duty', EXCUSED: 'Excused' };
 export const ACTIVE = [['true', 'Active'], ['false', 'Inactive']];
 
 const active = { active: true };
@@ -13,4 +14,5 @@ export const batchOptions = async () => (await loadAll('/batches', active)).map(
 export const semesterOptions = async () => (await loadAll('/semesters')).map((s) => [s.id, termName(s)]);
 export const openSemesterOptions = async () => (await loadAll('/semesters')).filter((s) => s.status !== 'CLOSED').map((s) => [s.id, termName(s)]);
 export const courseOptions = async () => (await loadAll('/courses', active)).map((c) => [c.id, `${c.code} – ${c.name}`]);
+export const policyOptions = async () => (await api.get('/attendance-policies')).data.filter((p) => p.isActive).map((p) => [p.id, `${p.name} (${p.requiredPercent}%)`]);
 export const facultyOptions = async () => (await loadAll('/faculty', { status: 'ACTIVE' })).map((f) => [f.id, `${f.fullName} (${f.departmentCode})`]);

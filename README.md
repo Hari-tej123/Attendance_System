@@ -2,8 +2,8 @@
 
 Attendance management for NITs, built around individual course registrations. The specification is
 in [docs/srs.md](docs/srs.md) and progress is in [docs/PLAN.md](docs/PLAN.md). Phases 1
-and 2 of 6 are built: logins, roles and the audit log; and academic management, from students and
-courses to registration and timetables. Attendance comes in phase 3.
+to 3 of 6 are built: logins, roles and the audit log; academic management, from students and courses
+to registration and timetables; and attendance. Dashboards come in phase 4.
 
 ## Run it
 
@@ -32,7 +32,9 @@ everyone is `Campus-Demo-1`.
 | `newfaculty@nit.example` | Faculty who must choose a new password at first login |
 | `student1@nit.example` to `student66@nit.example` | Students, 11 per batch: CSE second year 1 to 11, CSE first year 12 to 22, then ECE and ME in the same order |
 
-The current semester is finalised, with a published timetable. Registration is open for the next
+The current semester is finalised, with a published timetable and weeks of attendance. The seed
+leaves the day it runs and the day before unmarked, so faculty have classes to mark. Some students,
+such as `student3`, are below 75% in a course. Registration is open for the next
 one, where Web Technologies has one seat left (try `student23`) and Robotics for All needs
 approval by `faculty4`.
 

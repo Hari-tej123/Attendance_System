@@ -37,6 +37,10 @@ function openCalendar(semester) {
   });
 }
 
+const TREATMENTS = [['ATTENDED', 'Counts as attended'], ['NOT_ATTENDED', 'Counts as missed'], ['EXCLUDED', 'Not counted'],
+  ['OFF_ATTENDED', 'Not available (older ones count as attended)'], ['OFF_NOT_ATTENDED', 'Not available (older ones count as missed)'],
+  ['OFF_EXCLUDED', 'Not available (older ones not counted)']];
+
 const SECTIONS = {
   departments: { title: 'Departments', noun: 'department', path: '/departments', filterDefs: [activeFilter],
     fields: [{ name: 'code', label: 'Code', hint: 'Short and unique, such as CSE.' }, { name: 'name', label: 'Name' }, isActive],
@@ -67,6 +71,25 @@ const SECTIONS = {
   classrooms: { title: 'Classrooms', noun: 'classroom', path: '/classrooms', filterDefs: [{ name: 'q', label: 'Search', search: 'Room or building' }],
     fields: [{ name: 'code', label: 'Room' }, { name: 'building', label: 'Building', optional: true }, { name: 'capacity', label: 'Seats', type: 'number', optional: true }, isActive],
     columns: [{ label: 'Room', cell: (r) => r.code }, { label: 'Building', cell: (r) => r.building ?? '' }, { label: 'Seats', cell: (r) => r.capacity ?? '' }, status] },
+  policies: { title: 'Attendance policies', noun: 'attendance policy', path: '/attendance-policies',
+    fields: [{ name: 'name', label: 'Name' }, { name: 'requiredPercent', label: 'Required attendance (%)', type: 'number', initial: 75 },
+      { name: 'warningPercent', label: 'Warn below (%)', type: 'number', initial: 80 },
+      { name: 'defaultMark', label: 'Marking starts with everyone', type: 'select', options: [['PRESENT', 'Present'], ['ABSENT', 'Absent']], initial: 'PRESENT' },
+      { name: 'onDuty', label: 'On duty', type: 'select', options: TREATMENTS, initial: 'ATTENDED' },
+      { name: 'excused', label: 'Excused', type: 'select', options: TREATMENTS, initial: 'EXCLUDED' },
+      { name: 'backdateLimitDays', label: 'Faculty can go back (days)', type: 'number', initial: 7 },
+      { name: 'lockAfterHours', label: 'Locks after submission (hours)', type: 'number', optional: true, initial: 168, hint: '168 hours is 7 days. Leave empty to never lock automatically.' },
+      { name: 'isDefault', label: 'Use for new offerings', type: 'checkbox' }, isActive],
+    fromRecord(p) {
+      const treatment = (status) => { const s = p.statuses.find((x) => x.status === status); return s.isEnabled ? s.treatment : `OFF_${s.treatment}`; };
+      return { ...p, onDuty: treatment('ON_DUTY'), excused: treatment('EXCUSED') };
+    },
+    toBody({ onDuty, excused, lockAfterHours = null, ...rest }) {
+      const status = (name, value) => ({ status: name, treatment: value.replace('OFF_', ''), isEnabled: !value.startsWith('OFF_') });
+      return { ...rest, lockAfterHours, ...(onDuty && excused ? { statuses: [status('ON_DUTY', onDuty), status('EXCUSED', excused)] } : {}) };
+    },
+    columns: [{ label: 'Name', cell: (p) => [p.name, p.isDefault && h('div', { class: 'muted small' }, 'Default')] }, { label: 'Required', cell: (p) => `${p.requiredPercent}%` },
+      { label: 'Warn below', cell: (p) => `${p.warningPercent}%` }, { label: 'Offerings', cell: (p) => p.offeringCount }, status] },
   'class-types': { title: 'Class types', noun: 'class type', path: '/class-types',
     fields: [{ name: 'code', label: 'Code' }, { name: 'name', label: 'Name' }, isActive],
     columns: [{ label: 'Code', cell: (r) => r.code }, { label: 'Name', cell: (r) => r.name }, status] },

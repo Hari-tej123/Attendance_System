@@ -24,4 +24,20 @@ test('the demo data loads, follows the rules and can be run twice', async () => 
   const categories = (await student.get('/students/me/courses')).body.data.map((r) => r.category);
   expect(new Set(categories)).toEqual(new Set(['CORE', 'OPEN_ELECTIVE', 'NPTEL']));
   expect((await student.get('/students/me/available-offerings')).body.data.map((o) => o.courseCode)).toEqual(['ECE391', 'ME350']);
+
+  const hod = await loggedIn('hod.cse@nit.example', createApp(), 'Campus-Demo-1');
+  expect((await hod.get('/auth/me')).body.data.roles).toEqual(['FACULTY', 'HOD']);
+  expect((await pool.query('SELECT 1 FROM hod_assignments')).rowCount).toBe(3);
+
+  // Several weeks of attendance, with some students below 75%.
+  const total = async (query) => (await admin.get(`/attendance/sessions?pageSize=1&${query}`)).body.meta.total;
+  expect(await total('status=SUBMITTED')).toBeGreaterThan(300);
+  expect(await total('status=CANCELLED')).toBeGreaterThan(5);
+  expect(await total('status=OPEN')).toBe(0);
+  const standings = new Set();
+  for (let i = 1; i <= 11; i += 1) {
+    const session = await loggedIn(`student${i}@nit.example`, createApp(), 'Campus-Demo-1');
+    for (const course of (await session.get('/students/me/attendance')).body.data) standings.add(course.standing);
+  }
+  for (const standing of ['GOOD', 'WARNING', 'BELOW']) expect(standings).toContain(standing);
 }, 60000);

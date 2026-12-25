@@ -63,14 +63,9 @@ describe('command line', () => {
     await expect(run('create-admin.js')).rejects.toMatchObject({ code: 1 });
   });
 
-  test('seed refuses production, then works once', async () => {
+  test('seed refuses production', async () => {
     await expect(run('seed.js', [], { NODE_ENV: 'production' })).rejects.toMatchObject({ code: 1, stderr: expect.stringMatching(/Refusing/) });
     expect((await pool.query('SELECT 1 FROM departments')).rowCount).toBe(0);
-    await run('seed.js');
-    expect((await run('seed.js')).stdout).toMatch(/already there/);
-    const res = await (await browser()).login('hod.cse@nit.example', 'Campus-Demo-1').expect(200);
-    expect(res.body.data.roles).toEqual(['FACULTY', 'HOD']);
-    expect((await pool.query('SELECT 1 FROM hod_assignments')).rowCount).toBe(3);
   });
 
   test('production refuses a development secret', async () => {

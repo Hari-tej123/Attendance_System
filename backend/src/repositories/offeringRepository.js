@@ -50,6 +50,9 @@ async function lockMany(db, instituteId, ids) {
   return toEntities(rows);
 }
 
+/** Keeps registrations of the offering unchanged until the transaction ends. */
+const lockShared = (db, id) => db.query('SELECT 1 FROM course_offerings WHERE id = $1 FOR SHARE', [id]);
+
 async function create(db, v) {
   const { rows } = await db.query(
     `INSERT INTO course_offerings (course_id, semester_id, department_id, batch_id, section, capacity,
@@ -140,6 +143,6 @@ async function findForImport(db, semesterId) {
 }
 
 module.exports = {
-  list, findById, lockMany, create, update, finalize, findPolicy, listRules, replaceRules, listAssignments,
+  list, findById, lockMany, lockShared, create, update, finalize, findPolicy, listRules, replaceRules, listAssignments,
   createAssignment, setAssignmentEnd, isAssigned, listOpenForSelfRegistration, findForImport,
 };

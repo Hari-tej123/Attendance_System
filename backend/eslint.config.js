@@ -18,7 +18,7 @@ module.exports = [
     files: ['**/frontend/**/*.js'],
     languageOptions: {
       sourceType: 'module',
-      globals: names('window document navigator location fetch URLSearchParams FormData setTimeout clearTimeout CustomEvent Intl Blob URL'),
+      globals: names('window document navigator location fetch URLSearchParams FormData setTimeout clearTimeout CustomEvent Intl Blob URL sessionStorage'),
     },
   },
 ];

@@ -1,6 +1,6 @@
 # CampusAttend API
 
-Base URL: `/api/v1`. JSON in and out. Covers phases 1 and 2; each phase adds its endpoints here.
+Base URL: `/api/v1`. JSON in and out. Covers phases 1 to 3; each phase adds its endpoints here.
 
 ## Conventions
 
@@ -223,3 +223,53 @@ The person always comes from the login, never from the request.
 | GET | `/students/me/external-courses` | `student.self` | |
 | GET | `/faculty/me/courses` | `faculty.self` | Assigned offerings |
 | GET | `/faculty/me/timetable` | `faculty.self` | `semesterId`\* |
+| GET | `/students/me/attendance` | `student.self` | See below |
+| GET | `/faculty/me/classes` | `faculty.self` | `date`\*, today by default. `{ date, notices, classes }`: scheduled and extra classes, each with its `session` or null |
+
+`GET /students/me/attendance` returns one entry per course: `attended`, `total`, `percentage` (cut to
+two decimals; null if no class counts), `standing` (`GOOD`, `WARNING`, `BELOW`, `NO_CLASSES`),
+`requiredPercent`, `warningPercent`, `excluded` and `notRecorded`. Only submitted classes count, by the
+offering's policy.
+
+## Attendance
+
+Viewing needs `attendance.view`: administrators see every class, HODs those of their department's
+offerings, faculty those of their assigned offerings; others give 404. Changes need
+`attendance.mark` and, except for administrators, an assignment to the offering today
+(`NOT_ASSIGNED`).
+
+| Method | Path | Body or query |
+|---|---|---|
+| GET | `/attendance/sessions` | `q`, `offeringId`, `semesterId`, `status` (`OPEN`, `SUBMITTED`, `CANCELLED`), `from`, `to`, paging |
+| POST | `/attendance/sessions` | `offeringId`, `classDate`, `topic`\*, and either `slotId` or `classTypeId`, `startTime`, `endTime`. `confirmDay: true` accepts a holiday |
+| GET | `/attendance/sessions/:id` | With `defaultMark`, `statuses` allowed by the policy, and `can`: what this user may do now |
+| GET | `/attendance/sessions/:id/roster` | Students registered on the class date, with their record if there is one |
+| GET | `/attendance/sessions/:id/records` | Saved records only |
+| POST | `/attendance/sessions/:id/records` | `records`: `{ studentId, status }` for exactly the roster; `topic`\*. Saves all or nothing |
+| PATCH | `/attendance/records/:id` | `status`, `reason` |
+| POST | `/attendance/sessions/:id/missing-records` | `studentId`, `status`, `reason`: for a student registered after submission |
+| POST | `/attendance/sessions/:id/cancel` | `reason`. Records are kept but never count |
+| POST | `/attendance/sessions/:id/lock` | |
+| POST | `/attendance/sessions/:id/unlock` | `reason`. Permission `attendance.unlock` (administrators) |
+
+Statuses are `PRESENT`, `ABSENT`, `ON_DUTY` and `EXCUSED`.
+
+| Code (409) | Meaning |
+|---|---|
+| `NOT_FINALIZED` | Registrations must be finalised first |
+| `BACKDATE_LIMIT` | Too far back for faculty; an administrator can do it |
+| `NOT_A_CLASS_DAY` | Holiday, exam period or non-working day; `details.confirmable` is true |
+| `SESSION_EXISTS` | The course has a class at that time: `details.sessionId` |
+| `ROSTER_MISMATCH` | `details.missing` and `details.unexpected` list student ids; nothing was saved |
+| `ALREADY_SUBMITTED`, `NOT_SUBMITTED`, `SESSION_LOCKED`, `NOT_LOCKED`, `SESSION_CANCELLED`, `SEMESTER_CLOSED` | The class is not in a state that allows this |
+| `EMPTY_ROSTER`, `NOT_ON_ROSTER`, `RECORD_EXISTS`, `NO_CHANGE` | |
+
+## Attendance policies (permission `policies.manage`)
+
+`GET` and `POST /attendance-policies`, `GET` and `PATCH /attendance-policies/:id`. Not paged.
+
+Fields: `name`, `requiredPercent`, `warningPercent`, `defaultMark` (`PRESENT` or `ABSENT`),
+`backdateLimitDays`, `lockAfterHours` (null: never), `isDefault`, `isActive` (PATCH), and `statuses`: how
+`ON_DUTY` and `EXCUSED` count (`treatment`: `ATTENDED`, `NOT_ATTENDED`, `EXCLUDED`; `isEnabled`). An edit
+recalculates open semesters at once. `POLICY_IN_USE`: a closed semester uses it, so its calculation
+is fixed. `DEFAULT_POLICY`: there is always exactly one active default.

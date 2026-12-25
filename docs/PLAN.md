@@ -1,6 +1,6 @@
 # CampusAttend: build plan
 
-Status: **phases 1 and 2 complete, phase 2 awaiting review. Phase 3 not started.**
+Status: **phases 1 to 3 complete, phase 3 awaiting review. Phase 4 not started.**
 
 IDs refer to [srs.md](srs.md): FR (functional), BR (business rule), NFR (non-functional). "Dec"
 marks a project decision that is not in the SRS. A phase is complete only when its tasks are
@@ -48,19 +48,19 @@ ticked, the full test suite passes, this file is updated and the work is committ
 
 ## Phase 3: Attendance engine
 
-- [ ] 3.1 Policies: thresholds and the treatment of each status. FR-045, BR-007, BR-012
-- [ ] 3.2 Create sessions from a timetable slot or as an extra class. FR-043, BR-005
-- [ ] 3.3 Roster by registration dates on the class date. FR-044, FR-055, BR-004, BR-009
-- [ ] 3.4 Submission in one transaction, with a full roster match. FR-047, FR-048, BR-006, NFR-013, NFR-014, NFR-016
-- [ ] 3.5 Editing with a reason; adding a missing record explicitly; old and new values kept. FR-049, FR-050, FR-101, BR-010, BR-011, NFR-012
-- [ ] 3.6 Automatic lock, manual lock, admin unlock. FR-053
-- [ ] 3.7 Cancellation with a reason. FR-052, BR-008
-- [ ] 3.8 Session history. FR-051, FR-066
-- [ ] 3.9 Calculation service: integer arithmetic, "No classes yet". FR-057, BR-007, BR-013
-- [ ] 3.10 Marking screen: roster of 70, Default Present or Absent, one tap to toggle, live count, one submit. FR-046, NFR-022
-- [ ] 3.11 Basic student course list with percentages. FR-056
-- [ ] 3.12 Seed, part 3: several weeks of attendance, some students below 75%. Dec
-- [ ] 3.13 Tests: SRS 13.3 (except correction requests) and 13.4 (correction by faculty edit), 36/45 = 80%, two faculty submitting together, failure midway through 70 students saves nothing
+- [x] 3.1 Policies: thresholds and the treatment of each status. FR-045, BR-007, BR-012
+- [x] 3.2 Create sessions from a timetable slot or as an extra class. FR-043, BR-005
+- [x] 3.3 Roster by registration dates on the class date. FR-044, FR-055, BR-004, BR-009
+- [x] 3.4 Submission in one transaction, with a full roster match. FR-047, FR-048, BR-006, NFR-013, NFR-014, NFR-016
+- [x] 3.5 Editing with a reason; adding a missing record explicitly; old and new values kept. FR-049, FR-050, FR-101, BR-010, BR-011, NFR-012
+- [x] 3.6 Automatic lock, manual lock, admin unlock. FR-053
+- [x] 3.7 Cancellation with a reason. FR-052, BR-008
+- [x] 3.8 Session history. FR-051, FR-066
+- [x] 3.9 Calculation service: integer arithmetic, "No classes yet". FR-057, BR-007, BR-013
+- [x] 3.10 Marking screen: roster of 70, Default Present or Absent, one tap to toggle, live count, one submit. FR-046, NFR-022
+- [x] 3.11 Basic student course list with percentages. FR-056
+- [x] 3.12 Seed, part 3: several weeks of attendance, some students below 75%. Dec
+- [x] 3.13 Tests: SRS 13.3 (except correction requests) and 13.4 (correction by faculty edit), 36/45 = 80%, two faculty submitting together, failure midway through 70 students saves nothing
 
 ## Phase 4: Dashboards
 
@@ -102,7 +102,7 @@ from phase 1 onwards.
 |---|---|
 | 1 | `POST /auth/change-password`, `GET /auth/csrf`, `/departments`, `/users` (with status, roles, reset-password), `GET /roles`, `PATCH /roles/:id/permissions`, `GET /audit-logs`, `GET /audit-logs/actions`, `GET /health` |
 | 2 | `/programmes`, `/batches`, `/academic-years`, `/semesters`, `/semesters/:id/calendar`, `/students`, `/faculty`, `/hod-assignments`, `PATCH /course-offerings/:id`, `/course-offerings/:id/faculty`, `/course-offerings/:id/eligibility-rules`, `POST /students/promote`, `/calendar-events/:id`, `GET /students/me/available-offerings`, `POST /students/me/registrations` (and `/:id/drop`), `GET /students/me/external-courses`, `POST /registrations/bulk`, `POST /registrations/:id/decision`, `/students/import`, `/faculty/import`, `/external-courses`, `/external-enrolments`, `/classrooms`, `/class-types`, `/timetables` (with slots, publish; conflicts come with each timetable) |
-| 3 | `/attendance-policies`, `GET /attendance/sessions`, `GET /attendance/sessions/:id/roster`, `POST /attendance/sessions/:id/cancel`, `/lock`, `/unlock`, `POST /attendance/sessions/:id/missing-records` |
+| 3 | `/attendance-policies`, `GET /attendance/sessions`, `GET /attendance/sessions/:id/roster`, `POST /attendance/sessions/:id/cancel`, `/lock`, `/unlock`, `POST /attendance/sessions/:id/missing-records`, `GET /faculty/me/classes` (a day's classes) |
 | 4 | `GET /faculty/me/courses/:offeringId/statistics`, `GET /admin/dashboard` |
 | 5 | `POST /attendance-requests/:id/escalate`, `/cancel`, `GET /attendance-requests/:id/document`, `/notifications` (list, read, read-all), `GET /students/me/attendance/:offeringId/prediction`, `GET /reports/defaulters`, `?format=csv` or `xlsx` on every report, `/attendance/sessions/:id/qr`, `POST /attendance/qr-claims` |
 
@@ -164,6 +164,9 @@ Applied unless you object.
 - **Substitute teachers** get a faculty assignment with an end date.
 - **Policy edits** recalculate open semesters. A policy used by a closed semester must be copied, not edited.
 - **Class on a holiday** is allowed after the faculty member confirms it.
+- **Who can mark:** faculty assigned to the offering today, for any class within the back-date limit, so a new teacher can fill in a class their predecessor missed. Administrators can mark any class. HODs can only view, unless they teach it.
+- **Unlocking** restarts the automatic lock period. A cancelled class cannot be restored; record it again instead.
+- **Exam periods** are treated like holidays: a class needs confirmation.
 - **Login** is by institute email. There is no email password reset; an admin issues a temporary password.
 - **Login rate limit** is by account and IP address, with a much higher limit per IP address, since a campus shares one.
 - **Documents** are PDF, JPG or PNG up to 2 MB, stored in PostgreSQL so they are backed up with everything else.

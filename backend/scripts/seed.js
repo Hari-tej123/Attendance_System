@@ -10,6 +10,7 @@ if (config.isProduction) {
 }
 const { pool } = require('../src/config/db');
 const { seedAcademics } = require('./demoAcademics');
+const { seedAttendance } = require('./demoAttendance');
 const { demoState, seedDemo } = require('../src/services/setupService');
 
 const PASSWORD = 'Campus-Demo-1';
@@ -43,8 +44,9 @@ async function main() {
   }
   await seedDemo(demo);
   const { ctx } = await demoState(demo.admin.email);
-  await seedAcademics(ctx, demo);
-  return `Demo data added. Log in as ${demo.admin.email} with password ${PASSWORD}.`;
+  if (before.state !== 'academics') await seedAcademics(ctx, demo);
+  const classes = await seedAttendance(ctx);
+  return `Demo data added, with attendance for ${classes} classes. Log in as ${demo.admin.email} with password ${PASSWORD}.`;
 }
 
 main()

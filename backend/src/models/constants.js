@@ -24,6 +24,10 @@ const PERMISSIONS = Object.freeze({
   EXTERNAL_MANAGE: 'external.manage',
   STUDENT_SELF: 'student.self',
   FACULTY_SELF: 'faculty.self',
+  POLICIES_MANAGE: 'policies.manage',
+  ATTENDANCE_VIEW: 'attendance.view',
+  ATTENDANCE_MARK: 'attendance.mark',
+  ATTENDANCE_UNLOCK: 'attendance.unlock',
 });
 
 // Administrators always keep these, so the institute can never lock itself out.
@@ -35,4 +39,10 @@ const REGISTRATION_STATUS = Object.freeze({
   PENDING: 'PENDING', ACTIVE: 'ACTIVE', REJECTED: 'REJECTED', CANCELLED: 'CANCELLED', WITHDRAWN: 'WITHDRAWN',
 });
 
-module.exports = { COURSE_CATEGORIES, REGISTRATION_STATUS, ROLES, USER_STATUS, PERMISSIONS, ADMIN_REQUIRED_PERMISSIONS };
+const ATTENDANCE_STATUS = Object.freeze(['PRESENT', 'ABSENT', 'ON_DUTY', 'EXCUSED']);
+const SESSION_STATUS = Object.freeze({ OPEN: 'OPEN', SUBMITTED: 'SUBMITTED', CANCELLED: 'CANCELLED' });
+
+module.exports = {
+  ATTENDANCE_STATUS, SESSION_STATUS, COURSE_CATEGORIES, REGISTRATION_STATUS, ROLES, USER_STATUS, PERMISSIONS,
+  ADMIN_REQUIRED_PERMISSIONS,
+};

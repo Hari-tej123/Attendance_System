@@ -6,9 +6,10 @@ import {
 } from '../dom.js';
 import { importDialog } from '../imports.js';
 import {
-  batchOptions, CATEGORIES, categoryName, courseOptions, departmentOptions, facultyOptions, openSemesterOptions,
+  batchOptions, CATEGORIES, categoryName, courseOptions, departmentOptions, facultyOptions, openSemesterOptions, policyOptions,
   programmeOptions, semesterOptions, termName,
 } from '../options.js';
+import { addClass, sessionColumns } from './attendance.js';
 
 const COMMON = [
   { name: 'batchId', label: 'Batch', type: 'select', options: batchOptions, optional: true, hint: 'A label only. Eligibility rules decide who can register.' },
@@ -18,6 +19,8 @@ const COMMON = [
   { name: 'registrationClosesAt', label: 'Registration closes', type: 'datetime', optional: true },
   { name: 'deliveryMode', label: 'Delivery', type: 'select', options: [['OFFLINE', 'In person'], ['ONLINE', 'Online'], ['HYBRID', 'Hybrid']], initial: 'OFFLINE' },
   { name: 'requiresApproval', label: 'Student requests need approval', type: 'checkbox' },
+  { name: 'policyId', label: 'Attendance policy', type: 'select', options: policyOptions, optional: true, emptyText: 'Institute default', createOnly: true },
+  { name: 'policyId', label: 'Attendance policy', type: 'select', options: policyOptions, editOnly: true, hint: 'A change applies to attendance already recorded.' },
 ];
 const CREATE = [
   { name: 'courseId', label: 'Course', type: 'select', options: courseOptions },
@@ -245,6 +248,8 @@ function offeringPage(user, id) {
     }, field('First day without access', input('endDate', { type: 'date' }), { hint: 'Today if left empty.' })), { kind: 'danger', label: `End assignment of ${a.fullName}` });
   }
 
+  const classes = listCard({ caption: 'Classes', path: '/attendance/sessions', filters: { offeringId: id }, columns: sessionColumns(false), empty: 'No classes recorded yet.' });
+
   const page = asyncRegion(() => api.get(path), ({ data: o }) => [
     pageHead(`${title(o)} ${o.courseName}`, canManage && button('Edit', () => editRecord({
       title: 'Edit offering', path: '/course-offerings', fields: EDIT, record: o, onSaved: page.reload,
@@ -278,5 +283,7 @@ function offeringPage(user, id) {
     h('div', { class: 'page-head' }, h('h2', {}, 'Registrations'), canRegister && h('div', { class: 'actions' },
       button('Register a student', registerOne), button('Register eligible students', bulkRegister, { kind: 'primary' }))),
     registrations.card,
+    h('div', { class: 'page-head' }, h('h2', {}, 'Classes'), user.permissions.includes('attendance.mark') && button('Record a class', () => addClass({ offeringId: id }))),
+    classes.card,
   ];
 }

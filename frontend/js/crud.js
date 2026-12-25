@@ -33,7 +33,7 @@ export function listCard({ caption, path, columns, filters = {}, filterDefs = []
   const state = { page: 1, ...filters };
   const goTo = (page) => { state.page = page; reload(); };
   const { region, reload } = asyncRegion(() => api.get(path + query(state)),
-    ({ data, meta }) => [table(caption, columns.filter(Boolean), data, empty), pager(meta, goTo) ?? '']);
+    ({ data, meta }) => [table(caption, columns.filter(Boolean), data, empty), (meta && pager(meta, goTo)) ?? '']);
   reload();
   return {
     reload,
@@ -63,9 +63,9 @@ export async function editRecord({ title, path, fields, record, intro, onSaved, 
 }
 
 /** A complete list, add and edit screen for a simple record. */
-export function crudSection({ noun, path, fields, columns, filterDefs, canManage = true, empty, rowActions = () => [] }) {
+export function crudSection({ noun, path, fields, columns, filterDefs, canManage = true, empty, rowActions = () => [], fromRecord = (r) => r, toBody }) {
   const open = (record) => editRecord({
-    title: `${record ? 'Edit' : 'Add'} ${noun}`, path, fields, record, onSaved: () => list.reload(),
+    title: `${record ? 'Edit' : 'Add'} ${noun}`, path, fields, toBody, record: record && fromRecord(record), onSaved: () => list.reload(),
   });
   const list = listCard({
     caption: noun, path, filterDefs, empty: empty ?? 'Nothing here yet.',

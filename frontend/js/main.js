@@ -2,6 +2,7 @@ import { api } from './api.js';
 import { h, toast } from './dom.js';
 import { accountView } from './views/account.js';
 import { auditView } from './views/audit.js';
+import { classesView, sessionsView } from './views/attendance.js';
 import { coursesView } from './views/courses.js';
 import { externalView } from './views/external.js';
 import { facultyView } from './views/faculty.js';
@@ -25,9 +26,11 @@ const PAGES = [
   { path: '/my-courses', title: 'My courses', permission: 'student.self', view: myCoursesView },
   { path: '/register', title: 'Register', permission: 'student.self', view: registerView },
   { path: '/my-timetable', title: 'Timetable', permission: 'student.self', view: myTimetableView('/students/me/timetable') },
+  { path: '/classes', title: 'Take attendance', permission: 'faculty.self', view: classesView },
   { path: '/teaching', title: 'My courses', permission: 'faculty.self', view: teachingView },
   { path: '/teaching-timetable', title: 'My timetable', permission: 'faculty.self', view: myTimetableView('/faculty/me/timetable') },
   { path: '/offerings', title: 'Offerings', permission: 'offerings.view', view: offeringsView, inNav: isManager },
+  { path: '/sessions', title: 'Class history', permission: 'attendance.view', view: sessionsView },
   { path: '/students', title: 'Students', permission: 'students.view', view: studentsView },
   { path: '/faculty', title: 'Faculty', permission: 'faculty.view', view: facultyView },
   { path: '/courses', title: 'Courses', permission: 'courses.view', view: coursesView, inNav: isManager },

@@ -109,3 +109,32 @@ h3 { font-size: 1rem; margin: 0 0 .25rem; }
 .rule { border: 1px solid var(--line); border-radius: 8px; padding: .75rem; }
 .pick { max-height: 45vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; padding: 0 .75rem; margin-bottom: 1rem; }
 dialog { max-height: calc(100dvh - 2rem); overflow: auto; }
+
+/* Attendance */
+.daybar { display: flex; gap: .5rem; margin-bottom: 1rem; }
+.daybar input { width: auto; flex: 0 1 200px; }
+.defaults { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-bottom: .75rem; }
+.defaults [aria-pressed=true] { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+.marks { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: .4rem; }
+.marks li { display: flex; border: 1px solid var(--line); border-left: 5px solid var(--good); border-radius: 8px; background: var(--card); overflow: hidden; }
+.marks li[data-status=ABSENT] { border-left-color: var(--bad); background: var(--bad-soft); }
+.marks li[data-status=ON_DUTY], .marks li[data-status=EXCUSED] { border-left-color: var(--brand); background: var(--brand-soft); }
+.marks button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; min-height: 48px; touch-action: manipulation; }
+.marks button:focus-visible { outline-offset: -3px; }
+.toggle { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .4rem .75rem; text-align: left; }
+.person { min-width: 0; overflow-wrap: anywhere; }
+.mark { font-weight: 600; white-space: nowrap; color: var(--good); }
+[data-status=ABSENT] .mark { color: var(--bad); }
+[data-status=ON_DUTY] .mark, [data-status=EXCUSED] .mark { color: var(--brand); }
+.more { flex: none; width: 48px; border-left: 1px solid var(--line) !important; font-weight: 700; }
+.submitbar { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: 1rem; background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: .6rem 1rem; box-shadow: 0 -4px 16px #0002; }
+.counts { display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.choices { display: grid; gap: .5rem; }
+.percent { font-size: 1.4rem; }
+.standing p { margin: 0 0 .25rem; }
+.standing.below .percent, .standing.below .small { color: var(--bad); }
+.bar { position: relative; height: 8px; border-radius: 99px; background: var(--line); margin-bottom: .4rem; }
+.bar .fill { height: 100%; border-radius: 99px; background: var(--good); }
+.below .bar .fill { background: var(--bad); }
+.warning .bar .fill { background: #b7791f; }
+.bar .goal { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--ink); }

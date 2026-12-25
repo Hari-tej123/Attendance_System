@@ -47,6 +47,9 @@ const semesters = createCrudService({
     if (before && after.startDate < before.startDate && await repositories.semesters.hasRegistrations(client, before.id)) {
       throw conflict('REGISTRATIONS_EXIST', 'The semester cannot start earlier once students are registered.');
     }
+    if (before && await repositories.semesters.hasSessionsOutside(client, before.id, after.startDate, after.endDate)) {
+      throw conflict('CLASSES_EXIST', 'Classes are already recorded outside these dates.');
+    }
   },
 });
 
